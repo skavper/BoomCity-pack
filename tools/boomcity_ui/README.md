@@ -1,5 +1,7 @@
 # BoomCity UI: coin popups, HUD and dialog menus
 
+**The menus are made in `tools/menus/` now.** What this page says about menus is about the old ones.
+
 Everything here is in `pack/assets/boomcity/`, plus changed Minecraft HUD textures in `pack/assets/minecraft/textures/gui/`.
 
 ## Plugin code (`plugin/`)
