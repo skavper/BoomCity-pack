@@ -11,6 +11,7 @@ The one texture pack of the BoomCity server. Everyone who works on BoomCity, and
 | Folder | For | Rule |
 | --- | --- | --- |
 | `pack/assets/boom/` | Voxel pieces of broken blocks | Made by `tools/make_pack.py`. Do not change by hand, because the BoomVoxels plugin needs the exact same shapes. |
+| `pack/assets/weapons/` | Models of the GennieWeapons plugin | Copied from `plugins/GennieWeapons/pack.zip`. Copy them again after you add a weapon there. |
 | `pack/assets/<your name>/` | Your own items, menus, sounds | Pick your own folder name, so two people never overwrite each other. |
 | `pack/assets/minecraft/` | Changes to normal Minecraft textures | Shared. Tell the other person first. |
 
