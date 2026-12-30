@@ -1,1 +1,1 @@
-{"parent":"boom:s/8","textures":{"down":"minecraft:block/mud","up":"minecraft:block/mud","north":"minecraft:block/mud","south":"minecraft:block/mud","east":"minecraft:block/mud","west":"minecraft:block/mud","in":"minecraft:block/mud","particle":"minecraft:block/mud"}}
+{"parent":"boom:s/8","textures":{"down":"minecraft:block/mud","up":"minecraft:block/mud","north":"minecraft:block/mud","south":"minecraft:block/mud","east":"minecraft:block/mud","west":"minecraft:block/mud","in":"boom:block/mud","particle":"minecraft:block/mud"}}

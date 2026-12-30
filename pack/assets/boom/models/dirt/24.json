@@ -1,1 +1,1 @@
-{"parent":"boom:s/24","textures":{"down":"minecraft:block/dirt","up":"minecraft:block/dirt","north":"minecraft:block/dirt","south":"minecraft:block/dirt","east":"minecraft:block/dirt","west":"minecraft:block/dirt","in":"minecraft:block/dirt","particle":"minecraft:block/dirt"}}
+{"parent":"boom:s/24","textures":{"down":"minecraft:block/dirt","up":"minecraft:block/dirt","north":"minecraft:block/dirt","south":"minecraft:block/dirt","east":"minecraft:block/dirt","west":"minecraft:block/dirt","in":"boom:block/dirt","particle":"minecraft:block/dirt"}}

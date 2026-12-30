@@ -21,20 +21,23 @@ def hull(*dirs):
     return out
 c = (np.arange(G) + .5) / G
 X, Y, Z = np.meshgrid(c, c, c, indexing='ij')
-def dist(gone):
-    best = np.full((G,)*3, 9.)
-    for g in gone:
-        q = [np.maximum(np.maximum(lo - v, v - lo - 1), 0) for v, lo in zip((X, Y, Z), g)]
-        best = np.minimum(best, np.sqrt(sum(v * v for v in q)))
-    return best
-def noise():
-    """Lumps of about three voxels, with single voxels on top."""
-    k = rng.random((5, 5, 5)); t = c * 4; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f)
-    r = k
+def lattice(per, random):
+    """Smooth lumps between 0 and 1. It goes on without a seam at the block border."""
+    k = random.random((per,)*3); t = c * per; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f); r = k
     for ax in range(3):
-        a = np.take(r, i, axis=ax); b = np.take(r, i + 1, axis=ax)
-        s = [1, 1, 1]; s[ax] = G; r = a + (b - a) * f.reshape(s)
-    return (r - .5) * 1.5 + (rng.random((G,)*3) - .5) * .12
+        s = [1, 1, 1]; s[ax] = G; r = np.take(r, i, axis=ax) * (1 - f.reshape(s)) + np.take(r, (i + 1) % per, axis=ax) * f.reshape(s)
+    return r
+def level(v):
+    """Spreads the values evenly over -1 to 1."""
+    return (v.ravel().argsort(kind='stable').argsort(kind='stable').reshape(v.shape) / (v.size - 1)) * 2 - 1
+def turns(v):
+    """The same from all four sides and in a mirror, so two blocks fit together however they are turned."""
+    v = v + v[::-1]; v = v + v[:, :, ::-1]; return v + v.transpose(2, 1, 0)
+# Near the border of a block every shape has the same lumps, so the broken edge runs on from one block to the next.
+SEAM = level(turns(lattice(4, rng) + rng.random((G,)*3) * .06))
+INSIDE = np.minimum(1, np.minimum(np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y)), np.minimum(Z, 1 - Z)) * 4 - .25)
+def noise():
+    return SEAM * (1 - INSIDE) + level(lattice(3, rng) + rng.random((G,)*3) * .04) * INSIDE
 def biggest(m):
     left, best = m.copy(), None
     while left.any():
@@ -50,50 +53,68 @@ def biggest(m):
         if best is None or part.sum() > best.sum(): best = part
         left &= ~part
     return best
-shapes = []
-def cut(gone, depth, n=1):
-    d = dist(gone)
-    for _ in range(n):
-        for _try in range(50):
-            m = biggest(d > depth + noise() * .55)
-            if .22 * G**3 < m.sum() < .95 * G**3: break
-        else: raise SystemExit('no shape for %s' % (gone,))
-        shapes.append(m)
-cut({N}, .16, 2); cut({N}, .32, 2); cut({N}, .5)
-cut(hull(N, W), .15, 2); cut(hull(N, W), .3)
-cut(hull(N, S), .16, 2); cut(hull(N, W, S), .14, 2); cut(hull(N, W, S, E), .13)
-cut({U}, .18, 2); cut({U}, .42); cut({D}, .18, 2); cut({D}, .42)
-cut(hull(U, N), .2, 2); cut(hull(D, N), .2, 2)
-cut(hull(U, N, W), .16); cut(hull(D, N, W), .16); cut(hull(U, N, S), .15); cut(hull(D, N, S), .15); cut(hull(U, D), .15)
-cut({add(N, W)}, .38); cut({add(N, U)}, .38); cut({add(N, D)}, .38); cut({add(N, W, U)}, .45); cut({add(N, W, D)}, .45)
+shapes, keys = [], []
+# A shape follows from which of the 8 corners of the block touch a hole. Bit = x + 2 z + 4 y. A quarter turn gives the other ones.
+LEFT, ROUGH = .62, .2
+def turned(key): return sum(1 << (z + 2 * (1 - x) + 4 * y) for x in (0,1) for y in (0,1) for z in (0,1) if key >> (x + 2 * z + 4 * y) & 1)
+def cut(key):
+    f = sum((X if x else 1 - X) * (Y if y else 1 - Y) * (Z if z else 1 - Z) for x in (0,1) for y in (0,1) for z in (0,1) if key >> (x + 2 * z + 4 * y) & 1)
+    return smooth(biggest(f + noise() * ROUGH < LEFT))
+def around(m):
+    q = np.pad(m, 1, mode='edge').astype(int)
+    return q[2:,1:-1,1:-1] + q[:-2,1:-1,1:-1] + q[1:-1,2:,1:-1] + q[1:-1,:-2,1:-1] + q[1:-1,1:-1,2:] + q[1:-1,1:-1,:-2]
+def smooth(m):
+    """Takes away single voxels that stick out and fills single holes. They cost a lot and look like noise."""
+    for _ in range(2): n = around(m); m = (m & (n > 2)) | (n > 4)
+    return biggest(m)
+OFTEN = {0b00110011: 2, 0b01010101: 2, 0b11110000: 2}    # a hole on one side, above or below
+for key in range(1, 255):
+    same = {key, turned(key), turned(turned(key)), turned(turned(turned(key)))}
+    if key != min(same) or key.bit_count() == 1: continue
+    for _ in range(max(OFTEN.get(k, 1) for k in same)):
+        m = cut(key); assert m.sum() > 8, key
+        shapes.append(m); keys.append(key)
+CORNERS = len(shapes)
+# All corners touch a hole, but the block still stands. What is left reaches to the sides that still have a block.
+def core(kept):
+    d = np.full((G,)*3, 9.)
+    for q in [(0,0,0)] + list(kept):
+        t = np.linspace(0, .5, 9)
+        for v in t: d = np.minimum(d, np.maximum(np.maximum(abs(X - .5 - q[0]*v), abs(Y - .5 - q[1]*v)), abs(Z - .5 - q[2]*v)))
+    return biggest(d + noise() * .1 < .3)
+for kept in ([U,D], [U,D], [N,S], [N,S], [D], [U], [N], [N,W], [N,D], [N,U], [N,W,D], [N,S,U,D], [N,S,D], [U,D,N], [N,S,W,E], [N,S,W,E,U,D]):
+    shapes.append(core(kept)); keys.append(sum(1 << 'NSWEUD'.index(n) for n, v in zip('NSWEUD', (N,S,W,E,U,D)) if v in kept))
 SOLID = len(shapes)
 # Loose pieces that fly: small lumps around the middle of the block.
 ball = np.sqrt((X-.5)**2 + (Y-.5)**2 + (Z-.5)**2)
-for r in (.13, .17, .2, .24, .2):
+for r in (.13, .16, .2, .26, .34):
     m = biggest(ball * (1 + (rng.random((G,)*3) - .5) * .9) < r); shapes.append(m)
 def faces(m):
-    """Exposed voxel sides, joined into as few rectangles as possible."""
+    """Exposed voxel sides, joined into as few rectangles as possible. A rectangle may run on behind other voxels, nobody sees that part."""
     out = []
     for ax, sign, name in ((0,1,'east'),(0,-1,'west'),(1,1,'up'),(1,-1,'down'),(2,1,'south'),(2,-1,'north')):
         for k in range(G):
-            layer = np.take(m, k, ax)
-            nk = k + sign
-            see = layer & ~np.take(m, nk, ax) if 0 <= nk < G else layer.copy()
-            edge = not 0 <= nk < G
-            see = see.copy()
-            for i in range(G):
-                j = 0
-                while j < G:
-                    if not see[i, j]: j += 1; continue
-                    w = 1
-                    while j + w < G and see[i, j + w]: w += 1
-                    h = 1
-                    while i + h < G and see[i + h, j:j + w].all(): h += 1
-                    see[i:i + h, j:j + w] = False
-                    lo, hi = [0]*3, [0]*3; o = [a for a in range(3) if a != ax]
-                    lo[ax] = hi[ax] = k + (sign > 0)
-                    lo[o[0]], hi[o[0]], lo[o[1]], hi[o[1]] = i, i + h, j, j + w
-                    out.append((lo, hi, name, edge)); j += w
+            layer = np.take(m, k, ax); nk = k + sign; edge = not 0 <= nk < G
+            left = layer.copy() if edge else layer & ~np.take(m, nk, ax)
+            while left.any():
+                best = (0,)
+                for i in range(G):
+                    ok = np.ones(G, bool)
+                    for h in range(1, G - i + 1):
+                        ok &= layer[i + h - 1]; j = 0
+                        while j < G:
+                            if not ok[j]: j += 1; continue
+                            w = 1
+                            while j + w < G and ok[j + w]: w += 1
+                            hit = np.argwhere(left[i:i + h, j:j + w])
+                            if len(hit) > best[0]: best = (len(hit), i + hit[:, 0].min(), i + hit[:, 0].max() + 1, j + hit[:, 1].min(), j + hit[:, 1].max() + 1)
+                            j += w
+                _, i0, i1, j0, j1 = best
+                left[i0:i1, j0:j1] = False
+                lo, hi = [0]*3, [0]*3; o = [a for a in range(3) if a != ax]
+                lo[ax] = hi[ax] = k + (sign > 0)
+                lo[o[0]], hi[o[0]], lo[o[1]], hi[o[1]] = map(int, (i0, i1, j0, j1))
+                out.append((lo, hi, name, edge))
     return out
 q = 16 // G
 shutil.rmtree(OUT, ignore_errors=True)
@@ -105,7 +126,7 @@ for i, m in enumerate(shapes):
     f = faces(m); quads.append(len(f))
     put(f'assets/boom/models/s/{i}.json', {'gui_light': 'side', 'elements': [
         {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': {n: {'texture': '#' + n if edge else '#in'}}} for lo, hi, n, edge in f]})
-print(SOLID, 'cuts,', len(shapes) - SOLID, 'loose; filled', [round(m.mean(), 2) for m in shapes], 'quads', quads, 'mean', sum(quads) / len(quads))
+print(CORNERS, 'corner cuts,', SOLID, 'cuts,', len(shapes) - SOLID, 'loose; filled', [round(float(m.mean()), 2) for m in shapes], 'quads', quads, 'mean', sum(quads) / len(quads))
 # ---- materials ----
 def model(n): return json.load(open(f"{A}/models/{n.replace('minecraft:', '')}.json"))
 def textures(name):
@@ -155,8 +176,17 @@ for b in tex:
     if b.endswith('_planks') and not m: m = min((o for o in own if o.endswith('_planks')), key=lambda o: ((col[o] - col[b]) ** 2).sum())
     m = m or min((o for o in own if not o.endswith('_log')), key=lambda o: ((col[o] - col[b]) ** 2).sum())
     lines.append(f'{b} {m}')
+def inside(name, of):
+    """Every voxel inside has one plain colour close to the middle colour of the block. These are own drawings, not Minecraft textures."""
+    p = np.asarray(Image.open(f"{A}/textures/{of.replace('minecraft:', '')}.png").convert('RGBA'), float)[:16, :16]
+    p = p[p[..., 3] > 0][:, :3]; r = np.random.default_rng(sum(name.encode()))
+    rough = np.clip(p.mean(1).std() / 128, .035, .1)
+    v = 1.04 + rough * (r.standard_normal((G, G)).clip(-1.6, 1.6) * .8 + (r.random((G, G)) < .12) * -1.2)
+    img = np.kron(np.clip(p.mean(0) * v[..., None], 0, 255), np.ones((16 // G, 16 // G, 1))).astype(np.uint8)
+    path = f'{OUT}/assets/boom/textures/block/{name}.png'; os.makedirs(os.path.dirname(path), exist_ok=True); Image.fromarray(img).save(path)
+    return f'boom:block/{name}'
 for b in own:
-    t = dict(tex[b]); t['in'] = t['down'] if tex[b]['down'] != tex[b]['up'] or b.endswith('_log') or b.endswith('_stem') else t['north']; t['particle'] = t['north']
+    t = dict(tex[b]); t['in'] = t['down'] if tex[b]['down'] != tex[b]['up'] or b.endswith('_log') or b.endswith('_stem') else t['north']; t['in'] = inside(b, t['in']); t['particle'] = t['north']
     for i in range(len(shapes)): put(f'assets/boom/models/{b}/{i}.json', {'parent': f'boom:s/{i}', 'textures': t})
     put(f'assets/boom/items/{b}.json', {'model': {'type': 'range_dispatch', 'property': 'custom_model_data', 'index': 0,
         'entries': [{'threshold': i, 'model': {'type': 'model', 'model': f'boom:{b}/{i}'}} for i in range(len(shapes))],
@@ -165,7 +195,7 @@ put('pack.mcmeta', {'pack': {'description': 'BoomCity voxels', 'min_format': 75,
 os.makedirs(RES, exist_ok=True)
 open(f'{RES}/materials.txt', 'w').write('\n'.join(lines) + '\n')
 with open(f'{RES}/shapes.txt', 'w') as f:
-    f.write(f'{SOLID}\n')
-    for m in shapes:                    # one number for each layer from the bottom, bit = x + 8 z
-        f.write(' '.join(format(sum(1 << (x + 8*z) for x in range(G) for z in range(G) if m[x, y, z]), 'x') for y in range(G)) + '\n')
+    f.write(f'{CORNERS} {SOLID}\n')
+    for i, m in enumerate(shapes):                    # the corners or the kept sides, then one number for each layer from the bottom, bit = x + 8 z
+        f.write((f'{keys[i]} ' if i < SOLID else '0 ') + ' '.join(format(sum(1 << (x + 8*z) for x in range(G) for z in range(G) if m[x, y, z]), 'x') for y in range(G)) + '\n')
 print(' '.join(own)); print(len(own), 'materials,', len(lines), 'blocks,', len(own) * len(shapes), 'models,', len(own) * sum(quads), 'quads in memory')
