@@ -1,0 +1,17 @@
+# BoomCity texture pack
+
+The one texture pack of the BoomCity server. Everyone who works on BoomCity, and their Claude, adds to this repo.
+
+- `pack/` is the pack itself. Put your files in here.
+- `BoomCity-pack.zip` is the finished pack that players download. `BoomCity-pack.sha1` is its code for the server.
+- `tools/build.py` checks the pack and makes those two files.
+
+## Who uses which folder
+
+| Folder | For | Rule |
+| --- | --- | --- |
+| `pack/assets/boom/` | Voxel pieces of broken blocks | Made by `tools/make_pack.py`. Do not change by hand, because the BoomVoxels plugin needs the exact same shapes. |
+| `pack/assets/<your name>/` | Your own items, menus, sounds | Pick your own folder name, so two people never overwrite each other. |
+| `pack/assets/minecraft/` | Changes to normal Minecraft textures | Shared. Tell the other person first. |
+
+Read `CLAUDE.md` for the steps to change something.
