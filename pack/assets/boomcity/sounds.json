@@ -1,0 +1,12 @@
+{
+ "coin": {
+  "sounds": [
+   "boomcity:coin"
+  ]
+ },
+ "jackpot": {
+  "sounds": [
+   "boomcity:jackpot"
+  ]
+ }
+}
