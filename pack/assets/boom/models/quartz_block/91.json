@@ -1,0 +1,1 @@
+{"parent":"boom:s/91","textures":{"down":"minecraft:block/quartz_block_top","up":"minecraft:block/quartz_block_top","north":"minecraft:block/quartz_block_side","south":"minecraft:block/quartz_block_side","east":"minecraft:block/quartz_block_side","west":"minecraft:block/quartz_block_side","in":"boom:block/quartz_block","particle":"minecraft:block/quartz_block_side"}}

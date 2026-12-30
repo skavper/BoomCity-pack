@@ -4,7 +4,7 @@ import json, os, sys, glob, shutil
 import numpy as np
 from PIL import Image
 A, OUT, RES = sys.argv[1:4]
-G = 8                                   # voxels along one side of a block
+G = 4                                   # voxels along one side of a block, so 64 in every block
 rng = np.random.default_rng(20261230)
 N, S, W, E, U, D = (0,0,-1), (0,0,1), (-1,0,0), (1,0,0), (0,1,0), (0,-1,0)
 def add(*a): return tuple(sum(v) for v in zip(*a))
@@ -35,7 +35,7 @@ def turns(v):
     v = v + v[::-1]; v = v + v[:, :, ::-1]; return v + v.transpose(2, 1, 0)
 # Near the border of a block every shape has the same lumps, so the broken edge runs on from one block to the next.
 SEAM = level(turns(lattice(4, rng) + rng.random((G,)*3) * .06))
-INSIDE = np.minimum(1, np.minimum(np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y)), np.minimum(Z, 1 - Z)) * 4 - .25)
+INSIDE = (np.minimum(np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y)), np.minimum(Z, 1 - Z)) - .5 / G) * G
 def noise():
     return SEAM * (1 - INSIDE) + level(lattice(3, rng) + rng.random((G,)*3) * .04) * INSIDE
 def biggest(m):
@@ -65,14 +65,14 @@ def around(m):
     return q[2:,1:-1,1:-1] + q[:-2,1:-1,1:-1] + q[1:-1,2:,1:-1] + q[1:-1,:-2,1:-1] + q[1:-1,1:-1,2:] + q[1:-1,1:-1,:-2]
 def smooth(m):
     """Takes away single voxels that stick out and fills single holes. They cost a lot and look like noise."""
-    for _ in range(2): n = around(m); m = (m & (n > 2)) | (n > 4)
+    n = around(m); m = (m & (n > 1)) | (n > 4)
     return biggest(m)
-OFTEN = {0b00110011: 2, 0b01010101: 2, 0b11110000: 2}    # a hole on one side, above or below
+OFTEN = {0b00110011: 4, 0b01010101: 4, 0b11110000: 4}    # a hole on one side, above or below
 for key in range(1, 255):
     same = {key, turned(key), turned(turned(key)), turned(turned(turned(key)))}
     if key != min(same) or key.bit_count() == 1: continue
     for _ in range(max(OFTEN.get(k, 1) for k in same)):
-        m = cut(key); assert m.sum() > 8, key
+        m = cut(key); assert m.sum() > 1, key
         shapes.append(m); keys.append(key)
 CORNERS = len(shapes)
 # All corners touch a hole, but the block still stands. What is left reaches to the sides that still have a block.
@@ -84,11 +84,19 @@ def core(kept):
     return biggest(d + noise() * .1 < .3)
 for kept in ([U,D], [U,D], [N,S], [N,S], [D], [U], [N], [N,W], [N,D], [N,U], [N,W,D], [N,S,U,D], [N,S,D], [U,D,N], [N,S,W,E], [N,S,W,E,U,D]):
     shapes.append(core(kept)); keys.append(sum(1 << 'NSWEUD'.index(n) for n, v in zip('NSWEUD', (N,S,W,E,U,D)) if v in kept))
+CORES = len(shapes)
+# What a hammer leaves in one side of a block: first a small pit, then a deep one. Key = side (north, up, down) + 3 for the deep pit.
+for deep in (0, 1):
+    for side in range(3):
+        for _ in range(2):
+            d = (Z, 1 - Y, Y)[side]; a, b = ((X, Y), (X, Z), (X, Z))[side]
+            wide = np.maximum(abs(a - .5), abs(b - .5)) + noise() * .12
+            pit = (d < .25) & (wide < (.3, .45)[deep]) | (d < .5) & (wide < (0, .3)[deep]) | (d < .75) & (wide < (0, .1)[deep])
+            shapes.append(biggest(~pit)); keys.append(side + 3 * deep)
 SOLID = len(shapes)
-# Loose pieces that fly: small lumps around the middle of the block.
-ball = np.sqrt((X-.5)**2 + (Y-.5)**2 + (Z-.5)**2)
-for r in (.13, .16, .2, .26, .34):
-    m = biggest(ball * (1 + (rng.random((G,)*3) - .5) * .9) < r); shapes.append(m)
+# Loose pieces that fly: one to nine voxels, drawn around their own middle.
+def loose(*rows): shapes.append(np.pad(np.array(rows, bool), [(0, G - n) for n in np.array(rows).shape]))
+loose([[1]]); loose([[1]]); loose([[1, 1]]); loose([[1, 1], [1, 0]]); loose([[1, 1], [1, 1]], [[1, 0], [0, 0]]); loose([[1, 1], [1, 1]], [[1, 1], [1, 0]], [[0, 1], [1, 0]])
 def faces(m):
     """Exposed voxel sides, joined into as few rectangles as possible. A rectangle may run on behind other voxels, nobody sees that part."""
     out = []
@@ -117,15 +125,19 @@ def faces(m):
                 out.append((lo, hi, name, edge))
     return out
 q = 16 // G
-shutil.rmtree(OUT, ignore_errors=True)
+shutil.rmtree(os.path.join(OUT, 'assets', 'boom'), ignore_errors=True)   # only our own folder, the others belong to other people
 def put(path, data):
     path = os.path.join(OUT, path); os.makedirs(os.path.dirname(path), exist_ok=True)
     json.dump(data, open(path, 'w'), separators=(',', ':'))
 quads = []
+boxes = {}
 for i, m in enumerate(shapes):
     f = faces(m); quads.append(len(f))
+    if i >= SOLID:                      # move the piece to the middle of the model, so that it turns around its own middle
+        size = [int(np.argwhere(m)[:, a].max()) + 1 for a in range(3)]; boxes[i] = size
+        f = [([v + (G - n) / 2 for v, n in zip(lo, size)], [v + (G - n) / 2 for v, n in zip(hi, size)], n, False) for lo, hi, n, _ in f]
     put(f'assets/boom/models/s/{i}.json', {'gui_light': 'side', 'elements': [
-        {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': {n: {'texture': '#' + n if edge else '#in'}}} for lo, hi, n, edge in f]})
+        {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': {n: {'texture': '#' + n} if edge else {'texture': '#in'}}} for lo, hi, n, edge in f]})
 print(CORNERS, 'corner cuts,', SOLID, 'cuts,', len(shapes) - SOLID, 'loose; filled', [round(float(m.mean()), 2) for m in shapes], 'quads', quads, 'mean', sum(quads) / len(quads))
 # ---- materials ----
 def model(n): return json.load(open(f"{A}/models/{n.replace('minecraft:', '')}.json"))
@@ -154,7 +166,7 @@ SKIP = ('glass', 'leaves', 'glazed', 'infested', 'coral', 'waxed', 'spawner', 's
         'raw_', 'budding', 'frosted', 'ice', 'sponge', 'nylium', 'sculk', 'copper_bulb', 'chiseled_copper', 'wart', 'honey', 'vault', 'crafter', 'bee',
         '_ore', 'debris', 'reinforced', 'bedrock', 'barrier', 'anchor', 'muddy', 'carved', 'jack_o', 'melon', 'pumpkin', 'crying', 'froglight', 'resin', 'glowstone',
         # Close enough to another one. Fewer materials keep the memory of the players' games low.
-        'concrete_powder', 'wool', 'cracked_', 'chiseled_', 'exposed_', 'weathered_', 'cut_red', 'smooth_red', 'red_sand', 'cinnabar', 'sulfur', 'soulshale',
+        'concrete_powder', 'cracked_', 'chiseled_', 'exposed_', 'weathered_', 'cut_red', 'smooth_red', 'red_sand', 'cinnabar', 'sulfur', 'soulshale',
         'furnace', 'smoker', 'table', 'loom', 'dispenser', 'dropper', 'jukebox', 'note_block', 'lodestone', 'target', 'lapis', 'emerald', 'diamond',
         'gilded', 'dried', 'podzol', 'mycelium', 'pale_moss', 'purpur', 'crimson', 'warped', 'amethyst', 'prismarine', 'end_stone', 'gold_block', 'mosaic', 'nether_brick',
         'magma', 'shroomlight', 'sea_lantern', 'redstone_', 'bone', 'creaking', 'soul_', 'netherite', 'tuff_', 'polished_tuff', 'polished_granite', 'polished_diorite',
@@ -171,7 +183,7 @@ lines = []
 for b in tex:
     if 'glass' in b or 'leaves' in b or b in ('spawner', 'barrier', 'bedrock') or 'command' in b or 'structure' in b: continue
     m = b if b in own else next((x for x in (b.replace('waxed_', ''), b.replace('infested_', ''), b.replace('_wood', '_log'), b.replace('_hyphae', '_stem')) if x in own and x != b), None)
-    for end in ('_wool', '_concrete_powder', '_glazed_terracotta'):
+    for end in ('_concrete_powder', '_glazed_terracotta'):
         if not m and b.endswith(end): m = b.replace(end, '_concrete')
     if b.endswith('_planks') and not m: m = min((o for o in own if o.endswith('_planks')), key=lambda o: ((col[o] - col[b]) ** 2).sum())
     m = m or min((o for o in own if not o.endswith('_log')), key=lambda o: ((col[o] - col[b]) ** 2).sum())
@@ -191,11 +203,12 @@ for b in own:
     put(f'assets/boom/items/{b}.json', {'model': {'type': 'range_dispatch', 'property': 'custom_model_data', 'index': 0,
         'entries': [{'threshold': i, 'model': {'type': 'model', 'model': f'boom:{b}/{i}'}} for i in range(len(shapes))],
         'fallback': {'type': 'model', 'model': f'boom:{b}/0'}}})
-put('pack.mcmeta', {'pack': {'description': 'BoomCity voxels', 'min_format': 75, 'max_format': 999}})
+if not os.path.exists(f'{OUT}/pack.mcmeta'): put('pack.mcmeta', {'pack': {'description': 'BoomCity voxels', 'min_format': 75, 'max_format': 999}})
 os.makedirs(RES, exist_ok=True)
 open(f'{RES}/materials.txt', 'w').write('\n'.join(lines) + '\n')
 with open(f'{RES}/shapes.txt', 'w') as f:
-    f.write(f'{CORNERS} {SOLID}\n')
-    for i, m in enumerate(shapes):                    # the corners or the kept sides, then one number for each layer from the bottom, bit = x + 8 z
-        f.write((f'{keys[i]} ' if i < SOLID else '0 ') + ' '.join(format(sum(1 << (x + 8*z) for x in range(G) for z in range(G) if m[x, y, z]), 'x') for y in range(G)) + '\n')
+    # Where every kind ends: shapes by corners, by kept sides, by hammer pit. Then the key of each shape, and the size of each loose piece.
+    f.write(f'{CORNERS} {CORES} {SOLID} {len(shapes)}\n')
+    for i in range(SOLID): f.write(f'{keys[i]}\n')
+    for i in range(SOLID, len(shapes)): f.write(' '.join(str(n / G) for n in boxes[i]) + '\n')
 print(' '.join(own)); print(len(own), 'materials,', len(lines), 'blocks,', len(own) * len(shapes), 'models,', len(own) * sum(quads), 'quads in memory')
