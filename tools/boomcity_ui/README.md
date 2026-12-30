@@ -25,7 +25,7 @@ BoomMenus menus = new BoomMenus(this, new MyGame());   // MyGame implements Boom
 before calling `buy`, `equip` or `upgrade`, but take the coins and save in the plugin.
 
 Pictures for the tools in `Tools.make`: `m.setItemModel(new NamespacedKey("boomcity", "sledgehammer"))`, also `rocket_launcher` and
-`dynamite`. All names are in `pack/assets/boomcity/items/`. These are flat pictures, in the hand too.
+`dynamite`. All names are in `pack/assets/boomcity/items/`. The weapons are 3D, see `tools/weapons/README.md`.
 
 How busy the coins get: `MAX_POPUPS`, `MAX_LOOSE` and `TICKS_BETWEEN` at the top of `BoomUI.java`.
 
