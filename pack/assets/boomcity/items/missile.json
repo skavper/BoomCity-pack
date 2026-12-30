@@ -1,6 +1,6 @@
 {
  "model": {
   "type": "minecraft:model",
-  "model": "boomcity:item/missile"
+  "model": "boomcity:weapon/missile"
  }
 }

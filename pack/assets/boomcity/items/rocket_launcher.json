@@ -1,6 +1,6 @@
 {
  "model": {
   "type": "minecraft:model",
-  "model": "boomcity:item/rocket_launcher"
+  "model": "boomcity:weapon/rocket_launcher"
  }
 }
