@@ -24,7 +24,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_32.png",
+   "file": "boomcity:font/hud/box_28.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -33,7 +33,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_44.png",
+   "file": "boomcity:font/hud/box_34.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -42,7 +42,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_56.png",
+   "file": "boomcity:font/hud/box_40.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -51,7 +51,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_68.png",
+   "file": "boomcity:font/hud/box_46.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -60,7 +60,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_80.png",
+   "file": "boomcity:font/hud/box_52.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -69,7 +69,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_92.png",
+   "file": "boomcity:font/hud/box_58.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -78,7 +78,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_104.png",
+   "file": "boomcity:font/hud/box_64.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -87,7 +87,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_116.png",
+   "file": "boomcity:font/hud/box_70.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -96,7 +96,7 @@
   },
   {
    "type": "bitmap",
-   "file": "boomcity:font/hud/box_104.png",
+   "file": "boomcity:font/hud/box_70.png",
    "height": 18,
    "ascent": 6,
    "chars": [
@@ -106,8 +106,8 @@
   {
    "type": "bitmap",
    "file": "boomcity:font/hud/digits.png",
-   "height": 11,
-   "ascent": 2,
+   "height": 14,
+   "ascent": 4,
    "chars": [
     "0123456789$,.KMB"
    ]

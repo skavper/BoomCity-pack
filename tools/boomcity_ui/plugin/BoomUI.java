@@ -1,11 +1,13 @@
 package boomcity.ui; // change to your own package
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -13,6 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.ShadowColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -23,47 +26,60 @@ import org.bukkit.plugin.Plugin;
 /**
  * Drives the BoomCity resource pack UI (Paper 1.21.6+).
  * Create one in onEnable(), then:
- *   ui.coins(player, 25);                  coins pop up at random spots around the hotbar
- *   ui.jackpot(player, 5000);              one big popup in the middle for big explosions
+ *   ui.coins(player, 25);                  $25.00 pops up at a random spot around the middle
+ *   ui.shower(player, 1345);               the same coins as a quick burst of many small popups, for a collapse
  *   ui.balance(player, 12450);             coin counter at the top of the screen
  *   BoomUI.icon("pistol", Component.text("Pistol"));          item with a pack icon
  */
 public final class BoomUI {
     // How busy the screen gets. Anything over the limit is added onto the next popup, so no coins go missing.
     private static final int MAX_POPUPS = 5;       // popups with a number at once (1 to 6)
-    private static final int MAX_LOOSE = 2;        // small coins without a number at once (0 to 5)
     private static final int TICKS_BETWEEN = 3;    // shortest gap between two popups
+    // The same for a shower.
+    private static final int SHOWER_POPUPS = 10, SHOWER_BETWEEN = 2;
+    private static final int MOST_PARTS = 30;      // popups in one shower
+    private static final int RISEN = 8;            // after this many ticks there is room under a popup for the next one
 
-    private static final int SLOTS = 6, LOOSE_SPOTS = 5;
+    private static final int SLOTS = 6, ROWS = 3;
     private static final Key HUD = Key.key("boomcity", "hud");
 
-    /** kind: s, m, l = popup sizes, c = loose coin, big = jackpot. These match the font folders in the pack. */
+    // How a popup moves: it jumps to a bigger size and back. Then it rises and fades, which text.vsh of BoomWeapons does.
+    private static final int[] SIZES = {4, 8, 12, 11, 10, 9};
+    private static final int SIZE = 8, FRAMES = 28;       // FRAMES is in text.vsh too
+    private static final int[] PLACES = {-170, -102, -34, 34, 102, 170};     // from the middle of the screen
+
     private static final class Pop {
-        final String kind; final int slot, jitter, row, frames; long amount; int frame;
-        Pop(String kind, int slot, int jitter, int row, int frames, long amount) {
-            this.kind = kind; this.slot = slot; this.jitter = jitter; this.row = row; this.frames = frames; this.amount = amount;
+        final int slot, x, row; final long amount; int frame;
+        Pop(int slot, int jitter, int row, long amount) {
+            this.slot = slot; this.x = PLACES[slot] + jitter; this.row = row; this.amount = amount;
         }
+        /** $1.00 in Minecraft's own letters. It ends where it began, so more text can follow. */
         Component draw() {
-            char go = (char) (0xE100 + slot * 3 + jitter), back = (char) (0xE120 + slot * 3 + jitter);
-            StringBuilder b = new StringBuilder().append(go).append('\uE000');
-            if (!kind.equals("c")) {
-                String n = format(amount);
-                b.append("\uF002+").append(n);
-                for (char c : n.toCharArray()) b.append(c == ',' || c == '.' ? '\uF004' : '\uF003');
-            }
-            return glyphs(b.append(back).toString(), Key.key("boomcity", kind + "/" + row + "/" + frame++));
+            String s = String.format(java.util.Locale.ROOT, "$%,d.00", amount);
+            int size = frame < SIZES.length ? SIZES[frame] : SIZE, w = 0;
+            for (char c : s.toCharArray()) w += (int) (0.5 + (c == ',' || c == '.' ? 1 : 5) * size / 8.0) + 1;
+            int from = x - w / 2, code = 10 + row * FRAMES + frame++;      // the shader finds the height and the age in the blue
+            return Component.text(space(from) + s + space(-from - w)).font(Key.key("boomcity", "money/" + size))
+                    .color(TextColor.color(86, 255, code)).shadowColor(ShadowColor.shadowColor(22, 63, code, 255));
         }
     }
 
     private static final class Screen {
-        final List<Pop> pops = new ArrayList<>(), loose = new ArrayList<>();
-        Pop jackpot; long pending; int wait;
+        final List<Pop> pops = new ArrayList<>();
+        /** What is left of a shower, in the parts that people see. */
+        final ArrayDeque<Long> parts = new ArrayDeque<>();
+        long pending, falling; int wait, of;
     }
 
     private final Map<UUID, Screen> screens = new HashMap<>();
     private final Map<UUID, BossBar> bars = new HashMap<>();
+    private final Map<UUID, Long> balances = new HashMap<>();
 
-    public BoomUI(Plugin plugin) {
+    private final BiConsumer<Player, Component> line;
+
+    /** @param line sends the popups. It is there because there is only one action bar, and the weapon list is in it too */
+    public BoomUI(Plugin plugin, BiConsumer<Player, Component> line) {
+        this.line = line;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -71,12 +87,29 @@ public final class BoomUI {
         if (amount > 0) screens.computeIfAbsent(p.getUniqueId(), k -> new Screen()).pending += amount;
     }
 
-    public void jackpot(Player p, long amount) {
+    /** Many popups that add up to exactly this. The counter at the top goes up with each one, so call this before balance. */
+    public void shower(Player p, long amount) {
         if (amount <= 0) return;
         Screen s = screens.computeIfAbsent(p.getUniqueId(), k -> new Screen());
-        if (s.jackpot != null) amount += s.jackpot.amount; // two at once: show the total
-        s.jackpot = new Pop("big", 0, 0, 0, 26, amount);
-        p.playSound(Sound.sound(Key.key("boomcity", "jackpot"), Sound.Source.MASTER, 0.6f, 1f));
+        s.falling += amount; // when one is still going, the rest of it is mixed in
+        s.parts.clear();
+        s.parts.addAll(split(s.falling));
+        s.of = s.parts.size();
+    }
+
+    /** 100 is 5 parts, 1,345 is 18 and 3,600 or more is 30. None are the same size. */
+    static List<Long> split(long amount) {
+        int n = (int) Math.clamp(Math.round(Math.sqrt(amount) / 2), 1, Math.min(amount, MOST_PARTS));
+        double[] upTo = new double[n + 1];
+        for (int i = 0; i < n; i++) upTo[i + 1] = upTo[i] + ThreadLocalRandom.current().nextDouble(0.5, 1.5);
+        List<Long> parts = new ArrayList<>();
+        long before = 0;
+        for (int i = 1; i <= n; i++) {
+            long now = i == n ? amount : Math.clamp((long) (amount * (upTo[i] / upTo[n])), before + 1, amount - (n - i));
+            parts.add(now - before);
+            before = now;
+        }
+        return parts;
     }
 
     private void tick() {
@@ -84,53 +117,61 @@ public final class BoomUI {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p == null) return true;
             Screen s = e.getValue();
-            s.pops.removeIf(x -> x.frame >= x.frames);
-            s.loose.removeIf(x -> x.frame >= x.frames);
-            if (s.jackpot != null && s.jackpot.frame >= s.jackpot.frames) s.jackpot = null;
+            s.pops.removeIf(x -> x.frame >= FRAMES);
             if (s.wait > 0) s.wait--;
-            if (s.pending > 0 && s.wait == 0) spawn(p, s);
-            if (s.pops.isEmpty() && s.loose.isEmpty() && s.jackpot == null && s.pending == 0) {
-                p.sendActionBar(Component.empty());
+            if (s.wait == 0 && (s.falling > 0 || s.pending > 0)) spawn(p, s);
+            if (s.pops.isEmpty() && s.falling == 0 && s.pending == 0) {
+                line.accept(p, Component.empty());
                 return true;
             }
             TextComponent.Builder all = Component.text();
-            for (Pop x : s.loose) all.append(x.draw());
             for (Pop x : s.pops) all.append(x.draw());
-            if (s.jackpot != null) all.append(s.jackpot.draw());
-            p.sendActionBar(all.build());
+            line.accept(p, all.build());
             return false;
         });
     }
 
     private void spawn(Player p, Screen s) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        int slot = s.pops.size() >= MAX_POPUPS ? -1 : freeSpot(s.pops, SLOTS, s.jackpot != null);
+        boolean shower = s.falling > 0;
+        int slot = s.pops.size() >= (shower ? SHOWER_POPUPS : MAX_POPUPS) ? -1 : freeSpot(s.pops, SLOTS, shower);
         if (slot < 0) return; // screen is full: keep saving up
-        boolean middle = slot > 0 && slot < 5; // stay above the hearts and armour
-        int size = r.nextInt(10);
-        s.pops.add(new Pop(size < 5 ? "s" : size < 8 ? "m" : "l", slot, r.nextInt(3), r.nextInt(middle ? 1 : 0, 3), 22, s.pending));
-        s.pending = 0;
-        s.wait = TICKS_BETWEEN;
-        if (s.loose.size() < MAX_LOOSE) {
-            int spot = freeSpot(s.loose, LOOSE_SPOTS, false);
-            if (spot >= 0) s.loose.add(new Pop("c", spot, r.nextInt(3), r.nextInt(1, 3), 20, 0));
+        int low = lowest(slot), above = s.pops.stream().filter(x -> x.slot == slot).mapToInt(x -> x.row).min().orElse(ROWS);
+        // In a shower the first one goes high, so that others fit under it.
+        int row = shower && above == ROWS && r.nextInt(3) > 0 ? ROWS - 1 : r.nextInt(low, above);
+        long amount = shower ? s.parts.poll() : s.pending;
+        s.pops.add(new Pop(slot, r.nextInt(3) * 6 - 6, row, amount));
+        float pitch = r.nextFloat(0.8f, 1.3f);
+        if (shower) {
+            s.falling -= amount;
+            pitch = 1.7f - 0.9f * s.parts.size() / s.of; // it climbs to the last coin
+            count(p);
+        } else {
+            s.pending = 0;
         }
-        p.playSound(Sound.sound(Key.key("boomcity", "coin"), Sound.Source.MASTER, 0.4f, r.nextFloat(0.9f, 1.2f)));
+        s.wait = shower ? SHOWER_BETWEEN : TICKS_BETWEEN;
+        p.playSound(Sound.sound(Key.key("minecraft", "entity.experience_orb.pickup"), Sound.Source.MASTER, 0.35f, pitch));
     }
 
-    private static int freeSpot(List<Pop> used, int spots, boolean keepMiddleClear) {
-        List<Integer> free = new ArrayList<>();
+    /** The popups in the middle stay above the hearts and the armour. */
+    private static int lowest(int slot) { return slot > 0 && slot < SLOTS - 1 ? 1 : 0; }
+
+    /** @param share a spot can be used again, under what is there, when that has moved up */
+    private static int freeSpot(List<Pop> used, int spots, boolean share) {
+        List<Integer> free = new ArrayList<>(), shared = new ArrayList<>();
         for (int i = 0; i < spots; i++) {
             int n = i;
-            if (keepMiddleClear && (i == 2 || i == 3)) continue;
             if (used.stream().noneMatch(x -> x.slot == n)) free.add(i);
+            else if (share && used.stream().noneMatch(x -> x.slot == n && (x.frame < RISEN || x.row <= lowest(n)))) shared.add(i);
         }
+        if (free.isEmpty()) free = shared;
         return free.isEmpty() ? -1 : free.get(ThreadLocalRandom.current().nextInt(free.size()));
     }
 
-    /** Shows or updates the coin counter. */
+    /** Shows or updates the coin counter. Coins of a shower are only counted when they pop up. */
     public void balance(Player p, long coins) {
-        Component title = balanceTitle(coins);
+        balances.put(p.getUniqueId(), coins);
+        Component title = balanceTitle(counted(p, coins));
         BossBar bar = bars.get(p.getUniqueId());
         if (bar == null) {
             bar = BossBar.bossBar(title, 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
@@ -140,19 +181,37 @@ public final class BoomUI {
         p.showBossBar(bar);
     }
 
+    private long counted(Player p, long coins) {
+        Screen s = screens.get(p.getUniqueId());
+        return s == null ? coins : Math.max(0, coins - s.falling);
+    }
+
+    private void count(Player p) {
+        BossBar bar = bars.get(p.getUniqueId());
+        if (bar != null) bar.name(balanceTitle(counted(p, balances.getOrDefault(p.getUniqueId(), 0L))));
+    }
+
+    /** Takes the coin counter away again. */
+    public void hide(Player p) {
+        balances.remove(p.getUniqueId());
+        BossBar bar = bars.remove(p.getUniqueId());
+        if (bar != null) p.hideBossBar(bar);
+    }
+
     /** Call from PlayerQuitEvent. */
     public void quit(Player p) {
         screens.remove(p.getUniqueId());
         bars.remove(p.getUniqueId());
+        balances.remove(p.getUniqueId());
     }
 
-    private static final int BOXES = 8, BOX = 32, BOX_STEP = 12;      // the boxes of the money counter in the pack
+    private static final int BOXES = 8, BOX = 28, BOX_STEP = 6;      // the boxes of the money counter in the pack
 
-    /** $12,450 in a box that is just wide enough, like the ammo box of BoomWeapons. */
+    /** $12,450 in a box that is just wide enough, like the ammo box of BoomWeapons. The widths are in build.py of the pack too. */
     public static Component balanceTitle(long money) {
         String s = "$" + format(money);
         int w = -1;
-        for (char c : s.toCharArray()) w += c == ',' ? 5 : c == '.' ? 4 : c == '1' ? 10 : 12;
+        for (char c : s.toCharArray()) w += c == ',' || c == '.' ? 3 : c == 'M' ? 9 : 7;
         int n = Math.clamp(Math.ceilDiv(w + 10 - BOX, BOX_STEP), 0, BOXES - 1), box = BOX + BOX_STEP * n, left = (box - w) / 2;
         return glyphs((char) (0xE010 + n) + space(left - box - 1) + s + space(box - left - w - 1), HUD);
     }

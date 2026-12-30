@@ -110,6 +110,13 @@ void main() {
 #ifndef AFFECTED_BY_FOG_AND_LIGHT
     if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
         ivec3 c = ivec3(round(Color.rgb * 255.0));
+        // MONEY: the $1.00 popups of BoomVoxels. The blue is 10 + 28 * row + age in ticks, see Pop in BoomUI.java.
+        if ((c.rg == ivec2(86, 255) || c.rg == ivec2(22, 63)) && c.b >= 10 && c.b < 94) {
+            float age = float((c.b - 10) % 28);
+            float up = clamp((age - 3.0) / 24.0, 0.0, 1.0);
+            pos.y += 22.0 - 17.0 * float((c.b - 10) / 28) - round(16.0 * (1.0 - (1.0 - up) * (1.0 - up)));
+            textColor = vec4((c.g == 255 ? vec3(85.0, 255.0, 85.0) : vec3(21.0, 63.0, 21.0)) / 255.0, Color.a * clamp((28.0 - age) / 11.0, 0.0, 1.0));
+        }
         bool toRight = isRightEdge(c), toLeft = false;
         int side = int(floor((pos.y + 2000.0) / SMOOTH_LOW));
         float restY = pos.y; // its real height when it stands still, so nothing jumps while it moves

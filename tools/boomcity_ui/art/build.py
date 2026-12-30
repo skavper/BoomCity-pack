@@ -1,4 +1,5 @@
 import json, os, shutil, sys
+from PIL import ImageFont
 from art import *; from icons import spark, R_, GR
 from icons2 import ICONS
 import menu_art
@@ -13,15 +14,25 @@ wr('pack.mcmeta',{"pack":{"description":"BoomCity UI demo commands","min_format"
 Image.new('RGBA',(1,1)); ic=Image.new('RGBA',(128,128),S[1]); ic.alpha_composite(coin(56).resize((112,112),0),(8,8)); ic.save(f'{P}/pack.png')
 
 # ---------- digits ----------
+# Barlow Bold (Barlow-OFL.txt): 4 real pixels for each pixel of the interface, so it is sharp at interface size 4.
+FONT='Barlow-Bold.ttf'; WHITE,GREEN,GOLD,DARK=(255,255,255),(104,222,124),(255,200,72),(18,16,20)
+def clean(c,cap,adv,high,col,edge=0,top=3):
+    """One letter with capitals this high. It is exactly adv wide for the game, whatever it looks like. All in interface pixels."""
+    n=10
+    while (lambda b:b[3]-b[1])(ImageFont.truetype(FONT,n).getbbox('0'))<cap*4: n+=1
+    f=ImageFont.truetype(FONT,n); w=4*(adv-1); im=Image.new('RGBA',(40,high*4)); d=ImageDraw.Draw(im)
+    l,_,r,_=f.getbbox(c); y=top*4-f.getbbox('0')[1]
+    d.text(((w-(r-l))/2-l,y),c,font=f,fill=col+(255,),stroke_width=edge,stroke_fill=DARK+(255,))
+    im.paste((0,0,0,0),(w,0,40,high*4)); p=im.getpixel((w-1,0)); im.putpixel((w-1,0),p if p[3] else (0,0,0,1))
+    return im
 def sheet(chars,s,cw,ch,a=1.0):
     im=Image.new('RGBA',(cw*len(chars),ch))
     for i,c in enumerate(chars):
         g=glyph(c,s); assert g.width<=cw,(c,g.width); im.alpha_composite(g,(i*cw,0))
     return alpha(im,a) if a<1 else im
 FADE=[1.0,.8,.6,.4,.22]
-for i,a in enumerate(FADE): save(sheet(CH,3,20,128,a),f'boomcity/textures/font/pop/digits_{i}.png')
-for i,a in enumerate(FADE): save(sheet(CH,2,20,128,a),f'boomcity/textures/font/pop/small_{i}.png')
 def adv(ch,s): return int(.5+glyph(ch,s).getchannel('A').getbbox()[2]*.5)+1
+for i,a in enumerate(FADE): save(sheet(CH,3,20,128,a),f'boomcity/textures/font/pop/digits_{i}.png'); save(sheet(CH,2,20,128,a),f'boomcity/textures/font/pop/small_{i}.png')
 
 # ---------- popup frames ----------
 def ease(t): t=max(0,min(1,t)); return 1-(1-t)**2.2
@@ -169,30 +180,19 @@ for n,(f,hi,lo) in{'button':(S[3],S[4],S[1]),'button_highlighted':(hx('b8650f'),
     wr(f'assets/minecraft/textures/gui/sprites/widget/{n}.png.mcmeta',{"gui":{"scaling":{"type":"nine_slice","width":200,"height":20,"border":3}}})
 # white boss bar hidden: its title carries the balance pill
 for n in('background','progress'): save(Image.new('RGBA',(182,5)),f'minecraft/textures/gui/sprites/boss_bar/white_{n}.png')
-# ---------- money counter: the same box and numbers as the ammo box of BoomWeapons ----------
-EXTRA={'$':"....#..... .######### #...#..... #...#..... .########. ....#....# ....#....# #########. ....#.....",
-',':"... ... ... ... ... ... ... .## .## ##.",'.':"... ... ... ... ... ... ... ... ## ##",
-'K':"#.......## #.....##.. #...##.... ####...... #..##..... #....##... #......##. #........#",'M':"##......## #.#....#.# #..#..#..# #...##...# #........# #........# #........# #........#",
-'B':"########.. #.......#. #.......#. ########.. #.......## #........# #........# #########."}
-HCH='0123456789$,.KMB'; WHITE,GOLD,SHADE=(255,255,255,255),(255,192,75,255),(70,60,62,255)
-def clean(c):
-    im=Image.new('RGBA',(12,11))
-    if c.isdigit(): im.paste(Image.open('counter_digits.png').convert('RGBA').crop((int(c)*12,0,int(c)*12+12,11))); return im
-    rows=EXTRA[c].split(); top=0 if c in '$,.' else 1
-    for o,col in((1,SHADE),(0,GOLD if c=='$' else WHITE)):
-        for j,r in enumerate(rows):
-            for i,q in enumerate(r):
-                if q=='#' and j+top+o<11: im.putpixel((i+o,j+top+o),col)
-    return im
-im=Image.new('RGBA',(12*len(HCH),11))
-for i,c in enumerate(HCH): im.paste(clean(c),(12*i,0))
+# ---------- money counter: the dark box of the ammo box, with the clean font ----------
+HCH='0123456789$,.KMB'; HADV={c:3 if c in ',.' else 9 if c=='M' else 7 for c in HCH}      # BoomUI.balanceTitle has the same widths
+im=Image.new('RGBA',(40*len(HCH),56))
+for i,c in enumerate(HCH): im.paste(clean(c,8,HADV[c],14,(GREEN if c=='$' else WHITE)),(40*i,0))
 save(im,'boomcity/textures/font/hud/digits.png')
-HWID={c:clean(c).getchannel('A').getbbox()[2]+1 for c in HCH}
-BOXES=[32+12*i for i in range(8)]                          # 32 to 116 wide, the plugin takes the first one that fits
+BOXES=[28+6*i for i in range(8)]                          # the plugin takes the first one that fits
 for w in BOXES: save(Image.new('RGBA',(w,18),(9,9,9,148)),f'boomcity/textures/font/hud/box_{w}.png')
 sp={chr(0xF100+i):-(2**i) for i in range(8)}; sp.update({chr(0xF200+i):2**i for i in range(8)})
 # \ue001 is only for BoomVoxels before 1.2.3
-wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},*[{"type":"bitmap","file":f"boomcity:font/hud/box_{w}.png","height":18,"ascent":6,"chars":[chr(0xE010+i)]} for i,w in enumerate(BOXES)],{"type":"bitmap","file":"boomcity:font/hud/box_104.png","height":18,"ascent":6,"chars":["\ue001"]},{"type":"bitmap","file":"boomcity:font/hud/digits.png","height":11,"ascent":2,"chars":[HCH]}]})
+wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},*[{"type":"bitmap","file":f"boomcity:font/hud/box_{w}.png","height":18,"ascent":6,"chars":[chr(0xE010+i)]} for i,w in enumerate(BOXES)],{"type":"bitmap","file":"boomcity:font/hud/box_70.png","height":18,"ascent":6,"chars":["\ue001"]},{"type":"bitmap","file":"boomcity:font/hud/digits.png","height":14,"ascent":4,"chars":[HCH]}]})
+# ---------- money popups: Minecraft's own letters in every size of the pop. text.vsh of BoomWeapons lifts and fades them ----------
+GRID=["\0"*16]*16; GRID[2]="\0\0\0\0$\0\0\0\0\0\0\0,\0.\0"; GRID[3]="0123456789"+"\0"*6
+for h in (4,8,9,10,11,12): wr(f'assets/boomcity/font/money/{h}.json',{"providers":[{"type":"space","advances":sp},{"type":"bitmap","file":"minecraft:font/ascii.png","height":h,"ascent":h-1,"chars":GRID}]})
 # ---------- dialog menus ----------
 os.makedirs('out/plugin',exist_ok=True); menu_art.build(P,'boomcity','minecraft_widths.json','out/plugin/boom_ui.json')
 for n in('','_disabled','_highlighted'): save(Image.new('RGBA',(20,20)),f'minecraft/textures/gui/sprites/dialog/warning_button{n}.png')
@@ -242,13 +242,13 @@ fn('icons',*[f'give @s paper[item_model="boomcity:{k}",item_name="{k.replace("_"
 def back(n): return ''.join(chr(0xF100+i) for i in range(8) if n>>i&1)
 def fwd(n): return ''.join(chr(0xF200+i) for i in range(8) if n>>i&1)
 def balance(txt):
-    txt='$'+txt; w=sum(HWID[c] for c in txt)-1; i=next(i for i,b in enumerate(BOXES) if b>=w+10); l=(BOXES[i]-w)//2
+    txt='$'+txt; w=sum(HADV[c] for c in txt)-1; i=next(i for i,b in enumerate(BOXES) if b>=w+10); l=(BOXES[i]-w)//2
     return chr(0xE010+i)+back(BOXES[i]+1-l)+txt+fwd(BOXES[i]-l-w-1)
 WID={c:adv(c,2) for c in CH}
 fn('balance','bossbar add boomcity:balance ""',f'bossbar set boomcity:balance name {{text:"{balance("12,450")}",font:"boomcity:hud",color:"white",shadow_color:0}}','bossbar set boomcity:balance color white','bossbar set boomcity:balance players @s')
 fn('balance_off','bossbar remove boomcity:balance')
 json.dump(dict(bal=balance('12,450'),wid=WID),open('out/meta.json','w'))
-print(HWID)
+print(HADV)
 for f in('BoomUI','MenuArt','BoomMenus'): shutil.copy(f'java/{f}.java','out/plugin/')
 shutil.copytree('sounds',f'{P}/assets/boomcity/sounds',dirs_exist_ok=True)
 # demo dialogs: the plugin's own pages with sample guns and prices; clicks jump between them instead of asking the plugin
