@@ -1,0 +1,1 @@
+bossbar remove boomcity:balance

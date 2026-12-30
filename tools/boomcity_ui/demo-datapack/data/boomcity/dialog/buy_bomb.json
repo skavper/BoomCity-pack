@@ -1,0 +1,590 @@
+{
+ "type": "minecraft:notice",
+ "title": "",
+ "pause": false,
+ "after_action": "close",
+ "body": [
+  {
+   "type": "minecraft:plain_message",
+   "contents": {
+    "extra": [
+     {
+      "extra": [
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/bg",
+        "text": "\ue424"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf808\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/bg",
+        "text": "\ue425"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf829"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/bg",
+        "text": "\ue426"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf808\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/bg",
+        "text": "\ue427"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf808\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/bg",
+        "text": "\ue428"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf829"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/bg",
+        "text": "\ue429"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf808\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828\uf825\uf824\uf821"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/cap3_7",
+        "text": "BUY LANDMINE?"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf805\uf804\uf803\uf802\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf827\uf826\uf823\uf822"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/2_5",
+        "text": "\ue143"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf808\uf805\uf803\uf802\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828\uf826\uf824"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/small_5",
+        "text": "Price: 11,000 coins"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf803\uf802"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828\uf826\uf824"
+       },
+       {
+        "color": "#B4BCCB",
+        "shadow_color": 0,
+        "font": "boomcity:ui/small_0",
+        "text": "Go out with a bang!"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf803\uf802"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf827\uf826\uf822"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/2_8",
+        "text": "\ue104"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf808\uf807\uf805\uf803\uf802\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828\uf827\uf826\uf822"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/2_8",
+        "text": "\ue106"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf807\uf805\uf803\uf802\uf801"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf822"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf824\uf823"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf807\uf805\uf803\uf802"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf823\uf822"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf808\uf806\uf805\uf804\uf802"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf822"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf824\uf823"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf807\uf805\uf803\uf802"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf823\uf822"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf808\uf806\uf805\uf804\uf802"
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf828\uf825"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/cap2_6",
+        "text": "BUY"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf808\uf806\uf804"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "extra": [
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf829\uf823"
+       },
+       {
+        "color": "white",
+        "shadow_color": 0,
+        "font": "boomcity:ui/cap2_6",
+        "text": "CANCEL"
+       },
+       {
+        "font": "boomcity:ui/shift",
+        "text": "\uf809\uf806\uf805\uf803"
+       }
+      ],
+      "text": ""
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf822"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf824\uf823"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf807\uf805\uf803\uf802"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf823\uf822"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf808\uf806\uf805\uf804\uf802"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf822"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf824\uf823"
+     },
+     {
+      "click_event": {
+       "action": "show_dialog",
+       "dialog": "boomcity:bombs"
+      },
+      "font": "boomcity:ui/shift",
+      "text": "\uf827\uf826\uf825\uf823"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf807\uf805\uf803\uf802"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf823\uf822"
+     },
+     {
+      "color": "white",
+      "shadow_color": 0,
+      "font": "boomcity:ui/hit",
+      "text": "\ue0ff"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf809\uf808\uf806\uf805\uf804\uf802"
+     },
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     },
+     "\n",
+     {
+      "font": "boomcity:ui/shift",
+      "text": "\uf829\uf828\uf826\uf825\uf824\uf822"
+     }
+    ],
+    "text": ""
+   },
+   "width": 562
+  }
+ ],
+ "action": {
+  "label": "Close",
+  "width": 150
+ }
+}

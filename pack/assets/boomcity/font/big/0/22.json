@@ -1,0 +1,48 @@
+{
+ "providers": [
+  {
+   "type": "space",
+   "advances": {
+    "\uf100": -1,
+    "\uf101": -2,
+    "\uf102": -4,
+    "\uf103": -8,
+    "\uf104": -16,
+    "\uf105": -32,
+    "\uf106": -64,
+    "\uf107": -128,
+    "\uf200": 1,
+    "\uf201": 2,
+    "\uf202": 4,
+    "\uf203": 8,
+    "\uf204": 16,
+    "\uf205": 32,
+    "\uf206": 64,
+    "\uf207": 128,
+    "\uf002": -27,
+    "\uf003": -11,
+    "\uf004": -6,
+    "\ue100": -65,
+    "\ue120": -4
+   }
+  },
+  {
+   "type": "bitmap",
+   "file": "boomcity:font/big/f22.png",
+   "height": 72,
+   "ascent": 49,
+   "chars": [
+    "\ue000"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "boomcity:font/pop/digits_1.png",
+   "height": 64,
+   "ascent": 39,
+   "chars": [
+    "0123456789+-,.KMBx"
+   ]
+  }
+ ]
+}
