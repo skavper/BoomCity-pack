@@ -8,8 +8,8 @@ def wr(path,o,root=P):
     os.makedirs(os.path.dirname(f'{root}/{path}'),exist_ok=True)
     open(f'{root}/{path}','w',encoding='utf8').write(o if isinstance(o,str) else json.dumps(o,indent=1,ensure_ascii=True))
 DIG.update({'O':DIG['0'],'S':"01110 11011 11000 01110 00011 11011 01110",'H':"11011 11011 11011 11111 11011 11011 11011",'P':"11110 11011 11011 11110 11000 11000 11000"})
-wr('pack.mcmeta',{"pack":{"description":{"text":"BoomCity UI","color":"gold"},"pack_format":63,"supported_formats":{"min_inclusive":63,"max_inclusive":999},"min_format":63,"max_format":999}})
-wr('pack.mcmeta',{"pack":{"description":"BoomCity UI demo commands","pack_format":80,"supported_formats":{"min_inclusive":80,"max_inclusive":999},"min_format":80,"max_format":999}},D)
+wr('pack.mcmeta',{"pack":{"description":{"text":"BoomCity UI","color":"gold"},"min_format":75,"max_format":999}})
+wr('pack.mcmeta',{"pack":{"description":"BoomCity UI demo commands","min_format":82,"max_format":999}},D)
 Image.new('RGBA',(1,1)); ic=Image.new('RGBA',(128,128),S[1]); ic.alpha_composite(coin(56).resize((112,112),0),(8,8)); ic.save(f'{P}/pack.png')
 
 # ---------- digits ----------
