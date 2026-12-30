@@ -169,14 +169,30 @@ for n,(f,hi,lo) in{'button':(S[3],S[4],S[1]),'button_highlighted':(hx('b8650f'),
     wr(f'assets/minecraft/textures/gui/sprites/widget/{n}.png.mcmeta',{"gui":{"scaling":{"type":"nine_slice","width":200,"height":20,"border":3}}})
 # white boss bar hidden: its title carries the balance pill
 for n in('background','progress'): save(Image.new('RGBA',(182,5)),f'minecraft/textures/gui/sprites/boss_bar/white_{n}.png')
-# ---------- balance pill ----------
-pw=98; pill=Image.new('RGBA',(pw*2,36)); d=ImageDraw.Draw(pill); panel(d,8,4,pw*2-1,31,(27,30,37,235)); d.rectangle((pw*2-8,8,pw*2-5,27),fill=G[3])
-for x in(8,pw*2-2):
-    for y in(4,30): d.rectangle((x,y,x+1,y+1),fill=(0,0,0,0))
-d.rectangle((8,4,15,31),fill=(0,0,0,0)); pill.alpha_composite(coin(36),(0,0))
-save(pill,'boomcity/textures/font/hud/pill.png'); save(sheet(CH,2,16,32),'boomcity/textures/font/hud/digits.png')
+# ---------- money counter: the same box and numbers as the ammo box of BoomWeapons ----------
+EXTRA={'$':"....#..... .######### #...#..... #...#..... .########. ....#....# ....#....# #########. ....#.....",
+',':"... ... ... ... ... ... ... .## .## ##.",'.':"... ... ... ... ... ... ... ... ## ##",
+'K':"#.......## #.....##.. #...##.... ####...... #..##..... #....##... #......##. #........#",'M':"##......## #.#....#.# #..#..#..# #...##...# #........# #........# #........# #........#",
+'B':"########.. #.......#. #.......#. ########.. #.......## #........# #........# #########."}
+HCH='0123456789$,.KMB'; WHITE,GOLD,SHADE=(255,255,255,255),(255,192,75,255),(70,60,62,255)
+def clean(c):
+    im=Image.new('RGBA',(12,11))
+    if c.isdigit(): im.paste(Image.open('counter_digits.png').convert('RGBA').crop((int(c)*12,0,int(c)*12+12,11))); return im
+    rows=EXTRA[c].split(); top=0 if c in '$,.' else 1
+    for o,col in((1,SHADE),(0,GOLD if c=='$' else WHITE)):
+        for j,r in enumerate(rows):
+            for i,q in enumerate(r):
+                if q=='#' and j+top+o<11: im.putpixel((i+o,j+top+o),col)
+    return im
+im=Image.new('RGBA',(12*len(HCH),11))
+for i,c in enumerate(HCH): im.paste(clean(c),(12*i,0))
+save(im,'boomcity/textures/font/hud/digits.png')
+HWID={c:clean(c).getchannel('A').getbbox()[2]+1 for c in HCH}
+BOXES=[32+12*i for i in range(8)]                          # 32 to 116 wide, the plugin takes the first one that fits
+for w in BOXES: save(Image.new('RGBA',(w,18),(9,9,9,148)),f'boomcity/textures/font/hud/box_{w}.png')
 sp={chr(0xF100+i):-(2**i) for i in range(8)}; sp.update({chr(0xF200+i):2**i for i in range(8)})
-wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},{"type":"bitmap","file":"boomcity:font/hud/pill.png","height":18,"ascent":6,"chars":["\ue001"]},{"type":"bitmap","file":"boomcity:font/hud/digits.png","height":16,"ascent":2,"chars":[CH]}]})
+# \ue001 is only for BoomVoxels before 1.2.3
+wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},*[{"type":"bitmap","file":f"boomcity:font/hud/box_{w}.png","height":18,"ascent":6,"chars":[chr(0xE010+i)]} for i,w in enumerate(BOXES)],{"type":"bitmap","file":"boomcity:font/hud/box_104.png","height":18,"ascent":6,"chars":["\ue001"]},{"type":"bitmap","file":"boomcity:font/hud/digits.png","height":11,"ascent":2,"chars":[HCH]}]})
 # ---------- dialog menus ----------
 os.makedirs('out/plugin',exist_ok=True); menu_art.build(P,'boomcity','minecraft_widths.json','out/plugin/boom_ui.json')
 for n in('','_disabled','_highlighted'): save(Image.new('RGBA',(20,20)),f'minecraft/textures/gui/sprites/dialog/warning_button{n}.png')
@@ -226,12 +242,13 @@ fn('icons',*[f'give @s paper[item_model="boomcity:{k}",item_name="{k.replace("_"
 def back(n): return ''.join(chr(0xF100+i) for i in range(8) if n>>i&1)
 def fwd(n): return ''.join(chr(0xF200+i) for i in range(8) if n>>i&1)
 def balance(txt):
-    w=sum(adv(c,2) for c in txt); return '\ue001'+back(pw+1-22)+txt+(fwd(pw-22-w) if w<=pw-22 else '')
+    txt='$'+txt; w=sum(HWID[c] for c in txt)-1; i=next(i for i,b in enumerate(BOXES) if b>=w+10); l=(BOXES[i]-w)//2
+    return chr(0xE010+i)+back(BOXES[i]+1-l)+txt+fwd(BOXES[i]-l-w-1)
 WID={c:adv(c,2) for c in CH}
 fn('balance','bossbar add boomcity:balance ""',f'bossbar set boomcity:balance name {{text:"{balance("12,450")}",font:"boomcity:hud",color:"white",shadow_color:0}}','bossbar set boomcity:balance color white','bossbar set boomcity:balance players @s')
 fn('balance_off','bossbar remove boomcity:balance')
 json.dump(dict(bal=balance('12,450'),wid=WID),open('out/meta.json','w'))
-print(WID)
+print(HWID)
 for f in('BoomUI','MenuArt','BoomMenus'): shutil.copy(f'java/{f}.java','out/plugin/')
 shutil.copytree('sounds',f'{P}/assets/boomcity/sounds',dirs_exist_ok=True)
 # demo dialogs: the plugin's own pages with sample guns and prices; clicks jump between them instead of asking the plugin

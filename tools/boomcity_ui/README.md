@@ -17,7 +17,7 @@ BoomMenus menus = new BoomMenus(this, new MyGame());   // MyGame implements Boom
 |---|---|
 | `ui.coins(player, 25)` | Coins pop up at random spots around the hotbar |
 | `ui.jackpot(player, 5000)` | One big popup in the middle |
-| `ui.balance(player, 12450)` | Coin counter at the top of the screen |
+| `ui.balance(player, 12450)` | Money counter at the top of the screen, in the style of the ammo box |
 | `ui.quit(player)` | Call it in `PlayerQuitEvent` |
 | `menus.open(player)` | Main menu. Also `openGuns`, `openBombs` and `openUpgrades` |
 

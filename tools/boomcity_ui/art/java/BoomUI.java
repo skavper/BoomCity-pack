@@ -34,7 +34,7 @@ public final class BoomUI {
     private static final int MAX_LOOSE = 2;        // small coins without a number at once (0 to 5)
     private static final int TICKS_BETWEEN = 3;    // shortest gap between two popups
 
-    private static final int SLOTS = 6, LOOSE_SPOTS = 5, PILL = 98, PILL_TEXT_X = 22;
+    private static final int SLOTS = 6, LOOSE_SPOTS = 5;
     private static final Key HUD = Key.key("boomcity", "hud");
 
     /** kind: s, m, l = popup sizes, c = loose coin, big = jackpot. These match the font folders in the pack. */
@@ -146,11 +146,15 @@ public final class BoomUI {
         bars.remove(p.getUniqueId());
     }
 
-    public static Component balanceTitle(long coins) {
-        String s = format(coins);
-        int room = PILL - PILL_TEXT_X, w = 0;
-        for (char c : s.toCharArray()) w += c == ',' || c == '.' ? 5 : 8;
-        return glyphs("\uE001" + space(PILL_TEXT_X - PILL - 1) + s + space(Math.max(0, room - w)), HUD);
+    private static final int BOXES = 8, BOX = 32, BOX_STEP = 12;      // the boxes of the money counter in the pack
+
+    /** $12,450 in a box that is just wide enough, like the ammo box of BoomWeapons. */
+    public static Component balanceTitle(long money) {
+        String s = "$" + format(money);
+        int w = -1;
+        for (char c : s.toCharArray()) w += c == ',' ? 5 : c == '.' ? 4 : c == '1' ? 10 : 12;
+        int n = Math.clamp(Math.ceilDiv(w + 10 - BOX, BOX_STEP), 0, BOXES - 1), box = BOX + BOX_STEP * n, left = (box - w) / 2;
+        return glyphs((char) (0xE010 + n) + space(left - box - 1) + s + space(box - left - w - 1), HUD);
     }
 
     /** Any picture in the pack's boomcity/items folder: coin, pistol, rifle, nuke, upgrade, lock and so on. */
