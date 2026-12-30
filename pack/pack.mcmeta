@@ -1,1 +1,1 @@
-{"pack": {"description": "BoomCity voxels", "min_format": 75, "max_format": 999}, "overlays": {"entries": [{"directory": "boomweapons_26_2", "min_format": 88, "max_format": 96}]}}
+{"pack": {"description": "BoomCity voxels", "min_format": 75, "max_format": 999}, "overlays": {"entries": [{"directory": "boomweapons_26_2", "min_format": 88, "max_format": 96}, {"directory": "boomweapons_26_3", "min_format": 97, "max_format": 103}, {"directory": "boomweapons_26_4", "min_format": 104, "max_format": 104}]}}

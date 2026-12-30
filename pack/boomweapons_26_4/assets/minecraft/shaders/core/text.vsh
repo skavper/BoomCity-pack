@@ -1,0 +1,141 @@
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+#ifdef AFFECTED_BY_FOG_AND_LIGHT
+#include <minecraft:fog.glsl>
+#include <minecraft:sample_lightmap.glsl>
+#endif
+
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:projection.glsl>
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec4 Color;
+layout(location = 2) in vec2 UV0;
+#ifdef AFFECTED_BY_FOG_AND_LIGHT
+layout(location = 3) in ivec2 UV2;
+#endif
+
+#ifdef AFFECTED_BY_FOG_AND_LIGHT
+uniform sampler2D Sampler2;
+layout(location = 0) out float sphericalVertexDistance;
+layout(location = 1) out float cylindricalVertexDistance;
+#endif
+
+layout(location = 2) out vec4 vertexColor;
+layout(location = 3) out vec2 texCoord0;
+
+// ===== SCREEN LIST: everything on the server that is moved to its own place on the screen =====
+// Text in the action bar with one of these EXACT colours is moved. Nothing else on the server may use these colours.
+// x is then counted from that edge of the screen. The height is not changed: the glyph's ascent in the font sets it.
+//
+//   RIGHT EDGE  ammo box      #F5FFFD  #FFC04B  #FF5B4E  #5A5A61
+//   RIGHT EDGE  weapon list   no colours: smooth text on side 2, see SMOOTH HUD below
+//
+// Keep the colours the same as in AmmoHud.java.
+bool isRightEdge(ivec3 c) {
+    return c == ivec3(245, 255, 253) || c == ivec3(255, 192, 75) || c == ivec3(255, 91, 78) || c == ivec3(90, 90, 97);
+}
+const float NARROW = 400.0;       // a window with fewer interface pixels than this is narrow
+const float NARROW_LIFT = 44.0;   // there, it sits this much higher: above the hotbar, not on it
+const float NARROW_LOW = 140.0;   // but only what stands this near to the bottom. The weapon list starts 122 above it.
+// ===== end of the list =====
+
+#if !defined(AFFECTED_BY_FOG_AND_LIGHT) || !defined(IS_GRAYSCALE)
+#include <minecraft:globals.glsl>
+#endif
+
+// ===== SMOOTH HUD: text that moves by itself in every frame. Smooth.java makes it =====
+// The font puts the text 10000 pixels too low for each side number, so normal text can never be taken for smooth text.
+//   side 1 = middle of the screen, 2 = right edge, 3 = left edge
+// boomweapons:space puts it 4096 * band too far right.  band = look + 8 * easing
+// The colour is not a colour, it holds the move:
+//   red   = start: world game time modulo 240, or 255 = stands still
+//   green = 128 + pixels away from its place at the start
+//   blue  = (ticks - 1) * 16 + kind * 4 + fade
+//           kind: 0 none, 1 up and down, 2 left and right, 3 only the right side of each letter (a strip that gets shorter)
+//           fade: 0 none, 1 in, 2 out
+// The text always ENDS where it is really placed. A wrong clock can never leave it in a wrong place.
+#ifndef AFFECTED_BY_FOG_AND_LIGHT
+const float SMOOTH_LOW = 10000.0;
+const float SMOOTH_BAND = 4096.0;
+const float SMOOTH_CLOCK = 240.0;  // 24000 can be divided by it, so there is no jump when GameTime starts again from 0
+const float SMOOTH_EARLY = 200.0;  // an age above this = the clock of the player is not at the start yet
+const vec3 SMOOTH_LOOK[8] = vec3[8](
+    vec3(1.0),                          // 0 white
+    vec3(255.0, 192.0, 74.0) / 255.0,   // 1 orange, low
+    vec3(255.0, 91.0, 77.0) / 255.0,    // 2 red, almost empty
+    vec3(255.0, 200.0, 61.0) / 255.0,   // 3 gold, XP
+    vec3(255.0, 74.0, 61.0) / 255.0,    // 4 red, kill
+    vec3(90.0, 90.0, 97.0) / 255.0,     // 5 dark grey, used up
+    vec3(180.0, 180.0, 186.0) / 255.0,  // 6 light grey
+    vec3(20.0, 22.0, 22.0) / 255.0);    // 7 almost black
+
+float smoothEase(int ease, float p) {
+    float q = 1.0 - p;
+    if (ease == 1) return p;                                          // even speed
+    if (ease == 2) return p * p * (3.0 - 2.0 * p);                    // soft start and soft end
+    if (ease == 3) return 1.0 - 2.7 * q * q * q + 1.7 * q * q;        // goes a little too far and comes back
+    return 1.0 - q * q * q;                                           // fast start, soft end
+}
+
+// Puts pos in its place for this frame and returns the real colour.
+vec4 smoothText(int side, inout vec3 pos, vec4 mark) {
+    pos.y -= SMOOTH_LOW * float(side);
+    int band = int(floor((pos.x + 1200.0) / SMOOTH_BAND));
+    pos.x -= SMOOTH_BAND * float(band);
+    vec4 color = vec4(SMOOTH_LOOK[band & 7], mark.a);
+    ivec3 m = ivec3(round(mark.rgb * 255.0));
+    if (m.r < 240) {
+        float age = mod(GameTime * 24000.0 - float(m.r), SMOOTH_CLOCK);
+        if (age > SMOOTH_EARLY) age = 0.0;
+        float e = smoothEase((band >> 3) & 3, clamp(age / float((m.b >> 4) + 1), 0.0, 1.0));
+        int kind = (m.b >> 2) & 3, fade = m.b & 3;
+        float onePixel = ScreenSize.y * abs(ProjMat[1][1]) * 0.5;     // real pixels in one interface pixel
+        float away = round(float(m.g - 128) * (1.0 - e) * onePixel) / onePixel;
+        if (kind == 1) pos.y += away;
+        if (kind == 2 || (kind == 3 && (gl_VertexIndex & 3) >= 2)) pos.x += away;
+        if (fade == 1) color.a *= clamp(e, 0.0, 1.0);
+        if (fade == 2) color.a *= clamp(1.0 - e, 0.0, 1.0);
+    }
+    return color;
+}
+
+#endif
+// ===== end of SMOOTH HUD =====
+
+void main() {
+    vec3 pos = Position;
+    vec4 textColor = Color;
+#ifndef AFFECTED_BY_FOG_AND_LIGHT
+    if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
+        ivec3 c = ivec3(round(Color.rgb * 255.0));
+        bool toRight = isRightEdge(c), toLeft = false;
+        int side = int(floor((pos.y + 2000.0) / SMOOTH_LOW));
+        float restY = pos.y; // its real height when it stands still, so nothing jumps while it moves
+        if (side >= 1 && side <= 3) {
+            restY -= SMOOTH_LOW * float(side);
+            textColor = smoothText(side, pos, Color);
+            toRight = side == 2;
+            toLeft = side == 3;
+        }
+        if (toRight || toLeft) {
+            float guiWidth = 2.0 / ProjMat[0][0];
+            float toEdge = floor(guiWidth * 0.5 + 0.01); // from the middle of the screen to the edge
+            pos.x += toRight ? toEdge : -toEdge;
+            float guiHeight = 2.0 / abs(ProjMat[1][1]);
+            if (guiWidth < NARROW && restY > guiHeight - NARROW_LOW) pos.y -= NARROW_LIFT;
+        }
+    }
+#endif
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+
+#ifdef AFFECTED_BY_FOG_AND_LIGHT
+    sphericalVertexDistance = fog_spherical_distance(Position);
+    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+    vertexColor = Color * sample_lightmap(Sampler2, UV2);
+#else
+    vertexColor = textColor;
+#endif
+    texCoord0 = UV0;
+}
