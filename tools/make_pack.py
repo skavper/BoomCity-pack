@@ -212,3 +212,5 @@ with open(f'{RES}/shapes.txt', 'w') as f:
     for i in range(SOLID): f.write(f'{keys[i]}\n')
     for i in range(SOLID, len(shapes)): f.write(' '.join(str(n / G) for n in boxes[i]) + '\n')
 print(' '.join(own)); print(len(own), 'materials,', len(lines), 'blocks,', len(own) * len(shapes), 'models,', len(own) * sum(quads), 'quads in memory')
+# The server compares this with its plugin, so players never get a pack that does not fit.
+shutil.copy(f'{RES}/shapes.txt', f'{OUT}/assets/boom/shapes.txt')
