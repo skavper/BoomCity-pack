@@ -97,6 +97,10 @@ SOLID = len(shapes)
 # Loose pieces that fly: one to nine voxels, drawn around their own middle.
 def loose(*rows): shapes.append(np.pad(np.array(rows, bool), [(0, G - n) for n in np.array(rows).shape]))
 loose([[1]]); loose([[1]]); loose([[1, 1]]); loose([[1, 1], [1, 0]]); loose([[1, 1], [1, 1]], [[1, 0], [0, 0]]); loose([[1, 1], [1, 1]], [[1, 1], [1, 0]], [[0, 1], [1, 0]])
+LOOSE = len(shapes)
+# A whole block in eight parts, x + 2 z + 4 y. They stay in their own corner of the model and keep the look of the block outside.
+for i in range(8):
+    m = np.zeros((G,)*3, bool); a = [slice(G // 2, G) if i >> b & 1 else slice(0, G // 2) for b in (0, 2, 1)]; m[tuple(a)] = True; shapes.append(m)
 def faces(m):
     """Exposed voxel sides, joined into as few rectangles as possible. A rectangle may run on behind other voxels, nobody sees that part."""
     out = []
@@ -133,7 +137,7 @@ quads = []
 boxes = {}
 for i, m in enumerate(shapes):
     f = faces(m); quads.append(len(f))
-    if i >= SOLID:                      # move the piece to the middle of the model, so that it turns around its own middle
+    if SOLID <= i < LOOSE:                      # move the piece to the middle of the model, so that it turns around its own middle
         size = [int(np.argwhere(m)[:, a].max()) + 1 for a in range(3)]; boxes[i] = size
         f = [([v + (G - n) / 2 for v, n in zip(lo, size)], [v + (G - n) / 2 for v, n in zip(hi, size)], n, False) for lo, hi, n, _ in f]
     put(f'assets/boom/models/s/{i}.json', {'gui_light': 'side', 'elements': [
@@ -207,10 +211,10 @@ if not os.path.exists(f'{OUT}/pack.mcmeta'): put('pack.mcmeta', {'pack': {'descr
 os.makedirs(RES, exist_ok=True)
 open(f'{RES}/materials.txt', 'w').write('\n'.join(lines) + '\n')
 with open(f'{RES}/shapes.txt', 'w') as f:
-    # Where every kind ends: shapes by corners, by kept sides, by hammer pit. Then the key of each shape, and the size of each loose piece.
-    f.write(f'{CORNERS} {CORES} {SOLID} {len(shapes)}\n')
+    # Where every kind ends: shapes by corners, by kept sides, by hammer pit, loose pieces, eighths of a block. Then the key of each shape, and the size of each loose piece.
+    f.write(f'{CORNERS} {CORES} {SOLID} {LOOSE} {len(shapes)}\n')
     for i in range(SOLID): f.write(f'{keys[i]}\n')
-    for i in range(SOLID, len(shapes)): f.write(' '.join(str(n / G) for n in boxes[i]) + '\n')
+    for i in range(SOLID, LOOSE): f.write(' '.join(str(n / G) for n in boxes[i]) + '\n')
 print(' '.join(own)); print(len(own), 'materials,', len(lines), 'blocks,', len(own) * len(shapes), 'models,', len(own) * sum(quads), 'quads in memory')
 # The server compares this with its plugin, so players never get a pack that does not fit.
 shutil.copy(f'{RES}/shapes.txt', f'{OUT}/assets/boom/shapes.txt')
