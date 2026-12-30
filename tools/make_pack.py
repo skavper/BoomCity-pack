@@ -161,7 +161,7 @@ for b in own:
     put(f'assets/boom/items/{b}.json', {'model': {'type': 'range_dispatch', 'property': 'custom_model_data', 'index': 0,
         'entries': [{'threshold': i, 'model': {'type': 'model', 'model': f'boom:{b}/{i}'}} for i in range(len(shapes))],
         'fallback': {'type': 'model', 'model': f'boom:{b}/0'}}})
-put('pack.mcmeta', {'pack': {'description': 'BoomCity voxels', 'min_format': 75, 'max_format': 999, 'pack_format': 88, 'supported_formats': [75, 999]}})
+put('pack.mcmeta', {'pack': {'description': 'BoomCity voxels', 'min_format': 75, 'max_format': 999}})
 os.makedirs(RES, exist_ok=True)
 open(f'{RES}/materials.txt', 'w').write('\n'.join(lines) + '\n')
 with open(f'{RES}/shapes.txt', 'w') as f:
