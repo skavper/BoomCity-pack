@@ -113,5 +113,8 @@ for name in sorted(os.listdir(FROM)) if os.path.isdir(FROM) else []:
             if any(max(abs(p-q) for p,q in zip(k[1:],keep[0][1:]))>.002 for k in keep): moves[c][len(parts)]=keep
         parts.append({'model':f'gennie/{part}','scale':f4(1/s),'rest':[f4(v) for v in at(rest)]})
     every[short]={'parts':parts,'clips':{c:{'ticks':round(k['length']*20),'loop':bool(k.get('loop')),'parts':moves[c]} for c,k in clips.items()}}
+    # Where people sit, for the film at the start of a match (Arrival.java): from the units of Gennie to blocks, x to the left, z to the front.
+    if os.path.exists(f'{FROM}/{name}/seats.json'):
+        every[short]['seats']=[[f4(-q['at'][0]/16),f4(q['at'][1]/16),f4(-q['at'][2]/16),f4(q['turn'])] for q in json.load(open(f'{FROM}/{name}/seats.json'))['seats']]
     print(short,len(d['cubes']),'boxes,',len(parts),'parts,',', '.join(f'{c} {clips[c]["length"]} s: {sum(len(k) for k in m.values())/clips[c]["length"]:.1f} changes a second' for c,m in moves.items()))
 json.dump(every,open(CITY+'/voxels/src/main/resources/hub_models.json','w'),separators=(',',':'))
