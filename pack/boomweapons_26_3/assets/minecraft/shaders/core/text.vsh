@@ -65,7 +65,7 @@ bool isHidden(int mark, vec2 window) {
 // ===== SMOOTH HUD: text that moves by itself in every frame. Smooth.java makes it =====
 // The font puts the text 10000 pixels too low for each side number, so normal text can never be taken for smooth text.
 //   side 1 = middle of the screen, 2 = right edge, 3 = left edge. 4 is the party list, which only goes to the left edge,
-//   and 5 the server box of operators, which only goes to the right edge
+//   and 5 the server box of operators, which only goes to the right edge. 6 is the list of broken blocks
 // boomweapons:space puts it 4096 * band too far right.  band = look + 8 * easing
 // The colour is not a colour, it holds the move:
 //   red   = start: world game time modulo 240, or 255 = stands still
@@ -115,6 +115,40 @@ vec4 smoothText(int side, inout vec3 pos, vec4 mark) {
         if (kind == 2 || (kind == 3 && (gl_VertexIndex & 3) >= 2)) pos.x += away;
         if (fade == 1) color.a *= clamp(e, 0.0, 1.0);
         if (fade == 2) color.a *= clamp(1.0 - e, 0.0, 1.0);
+    }
+    return color;
+}
+
+// ===== BROKEN BLOCKS: the list over the weapon box. Feed.java of BoomVoxels makes it =====
+// Side 6, on the right edge. The font puts it at the bottom of the screen, and a space moves it 512 * band too far right:
+//   band = 2 * pixels over the bottom of the screen + 1 for gold
+// The colour holds the move, a bit like above:
+//   red   = start, the same as above
+//   green = 128 + pixels too low at the start (at most 126)
+//   blue  = (ticks / 2 - 1) * 32 + 16 for the shadow of a letter + kind * 4 + fade
+//           kind: 0 up and down, 1 comes in from the right, 2 goes out to the right
+const float FEED_BAND = 512.0;
+const float FEED_IN = 70.0, FEED_OUT = 30.0;
+
+vec4 feedText(inout vec3 pos, vec4 mark, float middle) {
+    pos.y -= SMOOTH_LOW * 6.0;
+    int band = int(floor((pos.x - middle + 400.0) / FEED_BAND));
+    pos.x -= FEED_BAND * float(band);
+    pos.y -= float(band >> 1);
+    ivec3 m = ivec3(round(mark.rgb * 255.0));
+    vec4 color = vec4((band & 1) == 1 ? vec3(255.0, 210.0, 74.0) / 255.0 : vec3(1.0), mark.a);
+    if ((m.b & 16) != 0) color.rgb *= 0.25;
+    if (m.r < 240) {
+        float age = mod(GameTime * 24000.0 - float(m.r), SMOOTH_CLOCK);
+        if (age > SMOOTH_EARLY) age = 0.0;
+        float p = clamp(age / float(((m.b >> 5) + 1) * 2), 0.0, 1.0), e = smoothEase(0, p);
+        int kind = (m.b >> 2) & 3, fade = m.b & 3;
+        float onePixel = ScreenSize.y * abs(ProjMat[1][1]) * 0.5;
+        pos.y += round(float(m.g - 128) * (1.0 - e) * onePixel) / onePixel;
+        if (kind == 1) pos.x += round(FEED_IN * (1.0 - smoothEase(3, p)) * onePixel) / onePixel;
+        if (kind == 2) pos.x += round(FEED_OUT * e * onePixel) / onePixel;
+        if (fade == 1) color.a *= e;
+        if (fade == 2) color.a *= 1.0 - p;
     }
     return color;
 }
@@ -178,6 +212,14 @@ void main() {
         if (side == 5) {
             pos.y -= SMOOTH_LOW * 5.0;
             restY = 0.0;
+            toRight = true;
+            toLeft = false;
+        }
+        // BROKEN BLOCKS
+        if (side == 6) {
+            pos = Position;
+            textColor = feedText(pos, Color, floor(1.0 / ProjMat[0][0] + 0.01));
+            restY = 1000000.0;
             toRight = true;
             toLeft = false;
         }
