@@ -8,6 +8,8 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/n0 to n7        the party list, one for each row: the box and the name
         hud/m0 to m7        the money in that row
         hud/s1 s2 s3        the three boxes for operators
+        hud/b2 b3 b4        the box of the building that somebody attacks: box, icon, bar and its first line. The number is the line where it starts
+        hud/c2 c3 c4        the last line in it, with a coin
         hud/head            the pixels of the heads
         hud/sign            icons and letters for text in the world
 Everything of the party list is LEFT too low, and the boxes for operators RIGHT. text.vsh (BoomCity, weapons/tools) brings them to
@@ -24,6 +26,7 @@ BLACK = 122                      # how dark the boxes are, of 255
 TOP, STEP, BOX = 4, 17, 14       # the first line, the next one, and how high a box is
 ROWS, ROW, ROW_STEP = 8, 22, 24  # the party list
 FIRST, SECOND = 3, 22            # where the game puts the names of the first and the second boss bar
+BUILDING, BAR = 36, 6            # how high the box of a building is, and the bar in it
 PIECES = [1, 2, 4, 8, 16, 32, 64, 128]
 
 # 13 x 13, '.' is empty. Every icon gets a dark line around it.
@@ -100,12 +103,17 @@ def main():
     def font(name, providers):
         (OUT / f"font/hud/{name}.json").write_text(json.dumps({"providers": [space] + providers}, ensure_ascii=True, separators=(",", ":")) + "\n")
 
-    for size, h in (("line", BOX), ("row", ROW)):
+    for size, h in (("line", BOX), ("row", ROW), ("building", BUILDING)):
         for n, im in box(h).items():
             save(f"{size}_{n}", im)
     for n, g in ICONS.items():
         save("icon_" + n, icon(g, 12))
     save("coin", icon(COIN, 7))
+    for w in PIECES:                # white, the plugin gives it a colour. A little light at the top, darker at the bottom
+        im = Image.new("RGBA", (w, BAR))
+        for y, c in enumerate((255, 255, 232, 214, 196, 176)):
+            im.paste((c, c, c, 255), (0, y, w, y + 1))
+        save(f"bar{w}", im)
     pixels = Image.new("RGBA", (16 * 8, 2))
     for i in range(8):
         pixels.paste((255, 255, 255, 255), (16 * i, 0, 16 * i + 2 * (i + 1), 2))
@@ -125,6 +133,11 @@ def main():
         font(f"s{r + 1}", line(FIRST + 7 - TOP - STEP * r + RIGHT))
     # In the world, glyphs on top of each other flicker. So there is no box here: the text display has its own background.
     font("sign", [pic("icon_" + n, chr(0xE020 + i), 9, 8) for i, n in enumerate(ICONS)] + [ascii_at(7)])
+    for r in range(2, 5):
+        up = FIRST + 7 - TOP - STEP * (r - 1)
+        font(f"b{r}", boxes("building", BUILDING, up) + [pic("icon_city", chr(0xE020 + list(ICONS).index("city")), 12, up - 1)]
+             + [pic(f"bar{w}", chr(0xE011 + i), BAR, up - 15) for i, w in enumerate(PIECES)] + [ascii_at(up - 4)])
+        font(f"c{r}", [pic("coin", "\ue010", 7, up - 25), ascii_at(up - 25)])
     heads = []
     for r in range(ROWS):
         up = FIRST + 7 - TOP - ROW_STEP * r + LEFT
