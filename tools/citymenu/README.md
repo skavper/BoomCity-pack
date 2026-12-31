@@ -8,5 +8,5 @@ The menu at the squares of the lobby: a big turning city, five tabs, how hard, h
 - `city.py` makes `cities/*.png` from generated cities. Such a file is no picture to look at: it holds the whole city as small blocks, and the shader walks through it
   with rays, with sun, shadows and smooth borders. Only needed when the look of the cities changes.
 - `text_26_*.fsh` are the game's own files with one line where our part goes in. A new Minecraft version needs its own.
-- The letters in `letters.py` are drawn by us in the style of the game: lines of one pixel and a shadow. The shader snaps them to whole pixels of the screen.
+- The letters in `letters.py` are drawn by us in the style of the game: lines of one pixel and a shadow, and tiny capitals for names and buttons. The shader snaps them to whole pixels of the screen.
 - Games that skip our shaders (Iris with shaders on) get the older page from `tools/menus`.

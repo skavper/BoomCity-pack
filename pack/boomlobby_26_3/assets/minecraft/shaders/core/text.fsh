@@ -65,13 +65,13 @@ bool menuIn(vec2 q, vec2 a, vec2 size) { return all(greaterThanEqual(q, a)) && a
 // Letters and signs: size pixels of the texture from its pixel from, with o as the corner on the page and z on the page for one pixel. Both snap to the pixels of the
 // screen, so every line of a letter is equally wide. 1 on a letter, 2 on the shadow of one, which is one pixel to the right and lower, 0 beside it.
 float menuPixels = 1.0; // pixels of the screen for 1 on the page
-float menuSnap(float z) { return max(1.0, floor(z * menuPixels + 0.5)) / menuPixels; }
+float menuSnap(float z) { return max(1.0, floor(z * menuPixels + 0.49)) / menuPixels; }
 bool menuArt(vec2 q, ivec2 from, ivec2 size) {
     ivec2 t = ivec2(floor(q));
     return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.5;
 }
 int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
-    q = (q - floor(o * menuPixels + 0.5) / menuPixels) / menuSnap(z);
+    q = (q - floor(o * menuPixels + 0.49) / menuPixels) / menuSnap(z);
     return menuArt(q, from, size) ? 1 : menuArt(q - 1.0, from, size) ? 2 : 0;
 }
 // ----- The cities. A picture is no picture but a whole city of 160 x 160 cells, see city.py for what each pixel means. A ray walks through it for every pixel on
@@ -297,7 +297,7 @@ bool menuDraw(out vec4 color) {
     vec2 texel = texCoord0 * 256.0, step1 = fwidth(texel);
     float unit = float(wide.r + 256 * wide.g);
     vec2 q = texCoord0 * unit;
-    menuPixels = 256.0 / (step1.x * unit);
+    menuPixels = floor(256.0 / step1.x + 0.5) / unit; // the picture is a whole number of pixels wide. Without this step it would differ a tiny bit from pixel to pixel
     int ink;
     float ticks = GameTime * 24000.0, age = mod(ticks - float(data.r + 240 * (data.b >> 4)), 2400.0);
     if (age > 2300.0) age = 0.0; // the clock of the player is a little behind
@@ -325,7 +325,7 @@ bool menuDraw(out vec4 color) {
             color = vec4(g.y < 15.0 ? menuHex(0x48494A) : g.y < 16.0 ? menuHex(0x6D6D6E) : g.y < 17.0 ? LINE : menuHex(0x313233), 1.0);
             vec2 g1 = (q - 12.0 - mid) / max(grow, 0.02) + mid;
             float w = float(wide.b);
-            ink = menuText(g1, vec2(160.0 - w * menuSnap(1.0) * 0.5, 4.0), 1.0, ivec2(0), ivec2(wide.b, 8));
+            ink = menuText(g1, vec2(160.0 - w * menuSnap(1.3) * 0.5, 4.5), 1.3, ivec2(0), ivec2(wide.b, 5));
             if (ink > 0) color.rgb = vec3(ink == 1 ? 1.0 : 0.25);
             vec2 x = floor(g1 - vec2(304.0, 4.0));
             if (menuIn(x, vec2(0.0), vec2(8.0, 7.0)) && (x.x == x.y || x.x == x.y + 1.0 || x.x == 6.0 - x.y || x.x == 7.0 - x.y)) color.rgb = vec3(1.0);
@@ -344,7 +344,7 @@ bool menuDraw(out vec4 color) {
         float slide = old == sel ? 1.0 : smoothstep(0.0, 0.4, s), way = sel > old ? 1.0 : -1.0;
         vec3 c = menuSky(slide * size.x > (way > 0.0 ? size.x - p.x : p.x) ? sel : old, floor(p * 2.0) / 2.0, size, t);
         float n = opens || clicked < 5 ? menuOut((s - (opens ? 0.2 : 0.05)) / 0.3) : 1.0, m = opens || clicked < 5 ? menuOut((s - (opens ? 0.3 : 0.14)) / 0.3) : 1.0;
-        ink = menuText(p, vec2(9.0 - (1.0 - n) * 24.0, 9.0), 3.0, ivec2(0, sel * 8), ivec2(48, 8));
+        ink = menuText(p, vec2(9.0 - (1.0 - n) * 24.0, 10.0), 4.0, ivec2(0, sel * 8), ivec2(48, 5));
         if (ink > 0) c = mix(c, vec3(ink == 1 ? 1.0 : 0.25), n);
         vec2 o = p - vec2(8.0 - (1.0 - m) * 24.0, 39.0);
         if (menuIn(o, vec2(0.0), vec2(112.0, 37.0))) {
@@ -376,7 +376,7 @@ bool menuDraw(out vec4 color) {
         vec2 w = p - vec2(3.0, 3.0 + down);
         if (menuIn(w, vec2(0.0), vec2(53.0, 16.0))) color = vec4(menuSky(i, w, vec2(53.0, 16.0), t), 1.0);
         else if (menuIn(w, vec2(0.0, 16.0), vec2(53.0, 1.0))) color = vec4(LINE, 1.0);
-        ink = menuText(p, vec2(29.5 - float(wide.b) * menuSnap(1.0) * 0.5, 21.0 + down), 1.0, ivec2(0), ivec2(wide.b, 8));
+        ink = menuText(p, vec2(29.5 - float(wide.b) * menuSnap(1.3) * 0.5, 21.0 + down), 1.3, ivec2(0), ivec2(wide.b, 5));
         if (ink == 1) color.rgb = lit ? LINE : vec3(1.0);
         else if (ink == 2 && !lit) color.rgb = vec3(0.12);
         if (on > 0.05 && menuIn(p, vec2(29.5 - 29.5 * on, 34.0), vec2(59.0 * on, 2.0))) color = vec4(menuCity(i), 1.0);
@@ -422,14 +422,13 @@ bool menuDraw(out vec4 color) {
                 float x = p.x + floor((p.y - 2.0) / 2.0) * 2.0 - floor(mod(t * 0.45, 2.4) * 170.0 / 4.0) * 4.0 + 40.0;
                 if (x > 0.0 && x < 14.0) color.rgb = mix(color.rgb, vec3(1.0), 0.22);
             }
-            ink = menuText(p, vec2(56.0 - 11.5 * menuSnap(2.0), 3.0 + down), 2.0, ivec2(0), ivec2(23, 7));
+            ink = menuText(p, vec2(56.0 - 10.0 * menuSnap(2.5), 4.0 + down), 2.5, ivec2(0), ivec2(20, 5));
             if (ink > 0) color.rgb = ink == 1 ? vec3(1.0) : menuHex(0x143A0C);
         } else if (menuIn(p, vec2(2.0, 2.0 + down), vec2(size.x - 4.0, 17.0))) {
             float j = me ? (1.0 - menuOut((s - 0.03) / 0.2)) * 14.0 : 0.0;
-            float z = menuSnap(0.8);
-            vec2 o = vec2(6.0, (z > 0.9 ? 2.0 : 3.0) + down + j);
-            if (menuText(p, o, 1.0, ivec2(0), ivec2(96, 8)) == 1) color.rgb = LINE;
-            else if (menuText(p, o + vec2(0.0, z > 0.9 ? 8.5 : 9.0), 0.8, ivec2(0, 8), ivec2(120, 8)) == 1) color.rgb = menuHex(0x4A4B4D);
+            vec2 o = vec2(6.0, 4.0 + down + j);
+            if (menuText(p, o, 1.3, ivec2(0), ivec2(75, 5)) == 1) color.rgb = LINE;
+            else if (menuText(p, o + vec2(0.0, 8.5), 1.0, ivec2(0, 8), ivec2(96, 5)) == 1) color.rgb = menuHex(0x4A4B4D);
             for (int k = 0; k < what.b; k++) if (menuText(p, vec2(size.x - 11.0 - 6.0 * float(k), o.y), 1.0, ivec2(0, 16), ivec2(5, 7)) == 1) color.rgb = LINE;
         }
         color.a *= come;
