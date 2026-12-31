@@ -174,7 +174,7 @@ void main() {
     }
 
     gl_Position = ProjMat * vec4(seen, 1.0);
-    if (ivec3(round(Color.rgb * 255.0)) == ivec3(255, 254, 253)) {
+    if (ivec3(round(Color.rgb * 255.0)) == ivec3(255, 254, 253) || ww_read(at) == ivec3(254, 251, 253)) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);     // the RPG for games without this shader, see spare() in gennie_rpg.py
     }
 

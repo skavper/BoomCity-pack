@@ -1,5 +1,4 @@
 import json, os, shutil, sys
-from PIL import ImageFont
 from art import *; from icons import spark, R_, GR
 from icons2 import ICONS
 import menu_art
@@ -14,16 +13,15 @@ wr('pack.mcmeta',{"pack":{"description":"BoomCity UI demo commands","min_format"
 Image.new('RGBA',(1,1)); ic=Image.new('RGBA',(128,128),S[1]); ic.alpha_composite(coin(56).resize((112,112),0),(8,8)); ic.save(f'{P}/pack.png')
 
 # ---------- digits ----------
-# Barlow Bold (Barlow-OFL.txt): 4 real pixels for each pixel of the interface, so it is sharp at interface size 4.
-FONT='Barlow-Bold.ttf'; WHITE,GREEN,GOLD,DARK=(255,255,255),(104,222,124),(255,200,72),(18,16,20)
-def clean(c,cap,adv,high,col,edge=0,top=3):
-    """One letter with capitals this high. It is exactly adv wide for the game, whatever it looks like. All in interface pixels."""
-    n=10
-    while (lambda b:b[3]-b[1])(ImageFont.truetype(FONT,n).getbbox('0'))<cap*4: n+=1
-    f=ImageFont.truetype(FONT,n); w=4*(adv-1); im=Image.new('RGBA',(40,high*4)); d=ImageDraw.Draw(im)
-    l,_,r,_=f.getbbox(c); y=top*4-f.getbbox('0')[1]
-    d.text(((w-(r-l))/2-l,y),c,font=f,fill=col+(255,),stroke_width=edge,stroke_fill=DARK+(255,))
-    im.paste((0,0,0,0),(w,0,40,high*4)); p=im.getpixel((w-1,0)); im.putpixel((w-1,0),p if p[3] else (0,0,0,1))
+def voxels(rows,adv,high,top,face,light,dark,side):
+    """One letter made of small cubes, 4 real pixels for each pixel of the interface. It is exactly adv wide for the game."""
+    im=Image.new('RGBA',(40,high*4)); d=ImageDraw.Draw(im)
+    on=[(x*4,(y+top)*4) for y,r in enumerate(rows.split()) for x,c in enumerate(r) if c=='1']
+    for k in (3,2,1):
+        for x,y in on: d.rectangle((x+k,y+k,x+k+3,y+k+3),fill=side)
+    for x,y in on:
+        d.rectangle((x,y,x+3,y+3),fill=dark); d.rectangle((x,y,x+2,y+2),fill=light); d.rectangle((x+1,y+1,x+2,y+2),fill=face)
+    w=4*(adv-1); im.paste((0,0,0,0),(w,0,40,high*4)); p=im.getpixel((w-1,0)); im.putpixel((w-1,0),p if p[3] else (0,0,0,1))
     return im
 def sheet(chars,s,cw,ch,a=1.0):
     im=Image.new('RGBA',(cw*len(chars),ch))
@@ -180,13 +178,21 @@ for n,(f,hi,lo) in{'button':(S[3],S[4],S[1]),'button_highlighted':(hx('b8650f'),
     wr(f'assets/minecraft/textures/gui/sprites/widget/{n}.png.mcmeta',{"gui":{"scaling":{"type":"nine_slice","width":200,"height":20,"border":3}}})
 # white boss bar hidden: its title carries the balance pill
 for n in('background','progress'): save(Image.new('RGBA',(182,5)),f'minecraft/textures/gui/sprites/boss_bar/white_{n}.png')
-# ---------- money counter: the dark box of the ammo box, with the clean font ----------
+# ---------- money counter: letters made of small cubes on a thick dark slab ----------
 HCH='0123456789$,.KMB'; HADV={c:3 if c in ',.' else 9 if c=='M' else 7 for c in HCH}      # BoomUI.balanceTitle has the same widths
+HDIG={**{c:DIG[c] for c in '0123456789'},'$':"00100 01111 11000 01110 00011 11110 00100",',':"00 00 00 00 00 00 11 01",'.':"00 00 00 00 00 11 11",'K':"11011 11011 11110 11100 11110 11011 11011",'M':"1100011 1110111 1111111 1101011 1100011 1100011 1100011",'B':"11110 11011 11011 11110 11011 11011 11110"}
+WHITE=((250,250,250),(255,255,255),(228,231,237),(84,88,100)); GREEN=((85,235,95),(150,255,150),(50,190,64),(20,92,34))      # front, edge in the light, edge in the dark, side
 im=Image.new('RGBA',(40*len(HCH),56))
-for i,c in enumerate(HCH): im.paste(clean(c,8,HADV[c],14,(GREEN if c=='$' else WHITE)),(40*i,0))
+for i,c in enumerate(HCH): im.paste(voxels(HDIG[c],HADV[c],14,2,*(GREEN if c=='$' else WHITE)),(40*i,0))
 save(im,'boomcity/textures/font/hud/digits.png')
 BOXES=[28+6*i for i in range(8)]                          # the plugin takes the first one that fits
-for w in BOXES: save(Image.new('RGBA',(w,18),(9,9,9,148)),f'boomcity/textures/font/hud/box_{w}.png')
+def slab(w):
+    b=Image.new('RGBA',(w,18),(20,20,24,255)); d=ImageDraw.Draw(b)
+    for area,c in (((1,1,w-2,14),(58,60,68)),((1,1,1,14),(92,96,106)),((1,1,w-2,1),(112,116,128)),((2,2,w-3,13),(38,39,45)),((1,15,w-2,16),(30,31,36))): d.rectangle(area,fill=c+(255,))
+    for x in (0,w-1):
+        for y in (0,17): b.putpixel((x,y),(0,0,0,0))
+    return b
+for w in BOXES: save(slab(w),f'boomcity/textures/font/hud/box_{w}.png')
 sp={chr(0xF100+i):-(2**i) for i in range(8)}; sp.update({chr(0xF200+i):2**i for i in range(8)})
 # \ue001 is only for BoomVoxels before 1.2.3
 wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},*[{"type":"bitmap","file":f"boomcity:font/hud/box_{w}.png","height":18,"ascent":6,"chars":[chr(0xE010+i)]} for i,w in enumerate(BOXES)],{"type":"bitmap","file":"boomcity:font/hud/box_70.png","height":18,"ascent":6,"chars":["\ue001"]},{"type":"bitmap","file":"boomcity:font/hud/digits.png","height":14,"ascent":4,"chars":[HCH]}]})
