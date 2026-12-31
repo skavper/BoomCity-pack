@@ -1,6 +1,6 @@
 """The big things that stand in the lobby: the podium, the lucky wheel, the crates, the golden bomb, the ball and the launch pads.
 python3 tools/lobbybar/props.py      (needs Pillow), then python3 tools/build.py
-Every model is a list of boxes, like in make.py: 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
+Most models are lists of boxes, which paint.py gives their surface. The crate, the gift and the cup are made in Gennie (gennie.py). 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
 It writes {items,models/item,textures/item}/plaza/ in pack/assets/boomcity. Podium.java, Fun.java, Wheel.java and Toys.java of BoomLobby put them up."""
 import json, math, shutil, sys
 from pathlib import Path
@@ -8,12 +8,37 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from make import COLORS, MODELS as THINGS, sign, rgb
+import gennie
+from paint import SIDES, Atlas
 
 A = HERE.parents[1] / "pack/assets/boomcity"
-COLORS = {**COLORS, "silver": "DCE3EC", "chrome": "AEB9C8", "frost": "F6F9FC", "bronze": "E0955A", "copper": "B26E3A", "peach": "F7C49A", "marble": "E9E6DF", "shade": "C9C5BC",
-          "carpet": "C8302E", "wine": "8E1F20", "night": "15171D", "cyan": "46D5F2", "aqua": "1F9CC4", "purple": "8B4DE0", "plum": "6430B0"}
-KEYS = list(COLORS)
+COLORS = {"yellow": "FFC62B", "black": "2A2D36", "coal": "3B414E", "steel": "8C97A8", "white": "FFFFFF", "paper": "F4EFE2", "red": "E8382F",
+          "green": "3FB55A", "leaf": "2B8A44", "gold": "F2B935", "honey": "C98A1C", "sun": "FFDF73", "silver": "C3CCD8", "chrome": "8F9BAC", "frost": "E4EAF1",
+          "bronze": "D08048", "copper": "9C5B2E", "peach": "EDB283", "marble": "DDD8CC", "carpet": "BE2B28", "wine": "8E1F20", "night": "23262F", "cyan": "46D5F2", "rope": "CB8F4C", "ember": "FF7A1E"}
+FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+
+
+def rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def sign(rows, x, y, z, px, color, deep=.4):
+    """Pixels on the front, as thin boxes. x, y is the top left corner."""
+    out = []
+    for r, row in enumerate(rows):
+        c = 0
+        while c < len(row):
+            if row[c] == "#":
+                e = c
+                while e < len(row) and row[e] == "#":
+                    e += 1
+                out.append(((x + c * px, y - (r + 1) * px, z), (x + e * px, y - r * px, z + deep), color))
+                c = e
+            else:
+                c += 1
+    return out
+
+
 DIGIT = {1: ["..##..", ".###..", "####..", "..##..", "..##..", "..##..", "######"], 2: [".####.", "##..##", "....##", "...##.", "..##..", ".##...", "######"],
          3: [".####.", "##..##", "....##", "..###.", "....##", "##..##", ".####."]}
 STAR = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", ".#...#."]
@@ -43,8 +68,8 @@ def plinth(n, high, main, dark, light):
     px = min(1.75, room / 7)
     y = 10.2 + room / 2 + 3.5 * px
     out += sign(DIGIT[n], 8 - 3 * px + .3, y - .3, front, px, dark, .7) + sign(DIGIT[n], 8 - 3 * px, y, front + .5, px, light, .9)
-    s = px * .62
-    for x in (-1.2 - 3.5 * s, 17.2 - 3.5 * s):
+    s = px * .5
+    for x in (-3.5, 19.5 - 7 * s):
         out += sign(STAR, x, y - 3.5 * px + 3.5 * s, front, s, main, .6)
     # studs on the sides
     for z in (0, 8, 16):
@@ -62,25 +87,26 @@ def ring(r, x, y, z, deep, color, thick=1.0, parts=10):
     return out
 
 
-def ball(x, y, z, r, color, light):
-    out = []
-    for k, w in ((-.9, .42), (-.65, .75), (-.3, .95), (.1, 1), (.45, .88), (.75, .64), (.93, .36)):
-        nxt = {-.9: -.65, -.65: -.3, -.3: .1, .1: .45, .45: .75, .75: .93, .93: 1}[k]
-        a, b = w * r, w * r * .62
-        c = light if k >= .75 else color
-        out += [((x - a, y + k * r, z - b), (x + a, y + nxt * r, z + b), c), ((x - b, y + k * r, z - a), (x + b, y + nxt * r, z + a), c), ((x - a * .84, y + k * r, z - a * .84), (x + a * .84, y + nxt * r, z + a * .84), c)]
+def ball(look, r=8):
+    """A round thing around 8, 8, 8 of whole units. Its boxes never overlap, so nothing flickers. paint.balls gives it its colours."""
+    full = {(x, y, z) for x in range(-r, r) for y in range(-r, r) for z in range(-r, r) if math.hypot(x + .5, y + .5, z + .5) <= r + .05}
+    out, y = [], -r
+    while y < r:
+        layer = {(x, z) for x, q, z in full if q == y}
+        top = y + 1
+        while top < r and {(x, z) for x, q, z in full if q == top} == layer:
+            top += 1
+        rows = [(z, min(x for x, q in layer if q == z), max(x for x, q in layer if q == z) + 1) for z in sorted({z for _, z in layer})]
+        while rows:                                 # rows of the same width are one box
+            same = [row for row in rows if row[1:] == rows[0][1:] and row[0] - rows[0][0] == rows.index(row)]
+            z, x0, x1 = rows[0]
+            out.append(((8 + x0, 8 + y, 8 + z), (8 + x1, 8 + top, 8 + z + len(same)), look))
+            rows = rows[len(same):]
+        y = top
     return out
 
 
-CRATE = [((-3, 0, 0), (19, 1.5, 16), "night"), ((-2.4, 1.5, .6), (18.4, 10, 15.4), "yellow"), ((-3, 1.5, 0), (-.6, 10, 2.4), "coal"), ((16.6, 1.5, 0), (19, 10, 2.4), "coal"),
-         ((-3, 1.5, 13.6), (-.6, 10, 16), "coal"), ((16.6, 1.5, 13.6), (19, 10, 16), "coal"), ((-2, 3, 15.3), (18, 5, 15.7), "black"), ((-2.8, 9, .2), (18.8, 10, 15.8), "coal"),
-         ((-1.6, 10, 1.4), (17.6, 10.1, 14.6), "sun")]
-LID = [((-3, 0, 0), (19, 1.4, 16), "coal"), ((-2.4, 1.4, .6), (18.4, 4.2, 15.4), "yellow"), ((-1, 4.2, 2), (17, 5.2, 14), "amber"), ((-3, 0, 0), (-.6, 4.8, 16), "black"), ((16.6, 0, 0), (19, 4.8, 16), "black"),
-       ((5.4, -3, 15.6), (10.6, 2.6, 17), "gold"), ((6.4, -2, 16.8), (9.6, 1.4, 17.4), "honey"), ((7.4, -1.2, 17.2), (8.6, .6, 17.6), "night")] + sign(STAR, 4.9, 4, 15.3, .3, "sun", .3)
-GIFT = [((-1, 0, -1), (17, 12, 17), "purple"), ((5.8, 0, -1.4), (10.2, 12.1, 17.4), "gold"), ((-1.4, 0, 5.8), (17.4, 12.1, 10.2), "gold")]
-BOW = [((-1.8, 0, -1.8), (17.8, 3.4, 17.8), "plum"), ((5.8, -.1, -2.2), (10.2, 3.8, 18.2), "gold"), ((-2.2, -.1, 5.8), (18.2, 3.8, 10.2), "gold"), ((6.2, 3.8, 6.2), (9.8, 6.4, 9.8), "honey"),
-       ((1, 4, 6.4), (6.4, 5.2, 9.6), "gold"), ((1, 5.2, 6.4), (2.2, 8, 9.6), "gold"), ((2.2, 7, 6.4), (6.4, 8.2, 9.6), "sun"), ((9.6, 4, 6.4), (15, 5.2, 9.6), "gold"), ((13.8, 5.2, 6.4), (15, 8, 9.6), "gold"), ((9.6, 7, 6.4), (13.8, 8.2, 9.6), "sun")]
-FUSE = [((6.6, 14.6, 6.6), (9.4, 16.2, 9.4), "steel"), ((7.5, 16.2, 7.5), (8.5, 18.4, 8.5), "paper"), ((8, 18, 7.5), (10, 19, 8.5), "paper"), ((9.6, 18.2, 7.2), (11.2, 19.8, 8.8), "red"), ((10, 18.6, 7.6), (10.8, 20.6, 8.4), "yellow")]
+FUSE = [((5.5, 15.4, 5.5), (10.5, 16.6, 10.5), "steel"), ((6.2, 16.6, 6.2), (9.8, 17.6, 9.8), "chrome"), ((7.3, 17.6, 7.3), (8.7, 19.8, 8.7), "rope"), ((7.8, 19.6, 7.35), (10.4, 20.9, 8.65), "rope"), ((10.2, 19.8, 6.9), (12.2, 21.8, 9.1), "red"), ((10.7, 20.3, 7.4), (11.7, 23, 8.6), "yellow"), ((9.9, 20.4, 7.5), (12.5, 21.3, 8.5), "sun")]
 
 MODELS = {
     "podium1": plinth(1, 31, "gold", "honey", "sun"), "podium2": plinth(2, 26, "silver", "chrome", "frost"), "podium3": plinth(3, 22, "bronze", "copper", "peach"),
@@ -91,13 +117,16 @@ MODELS = {
              + [((x - .9, 3, z - .5), (x + .9, 5, z + .5), "gold") for x in (3.9, 8, 12.1) for z in (3.5, 12.5)] + [((x - .4, 5, z - .4), (x + .4, 6.4, z + .4), "sun") for x in (3.9, 8, 12.1) for z in (3.5, 12.5)]
              + [((x - .5, 3, 7.1), (x + .5, 5, 8.9), "gold") for x in (3.5, 12.5)] + [((x - .4, 5, 7.6), (x + .4, 6.4, 8.4), "sun") for x in (3.5, 12.5)]
              + [((7.2, 1.1, 12.9), (8.8, 2.4, 13.3), "red"), ((4.6, 1.3, 12.9), (5.6, 2.2, 13.2), "cyan"), ((10.4, 1.3, 12.9), (11.4, 2.2, 13.2), "cyan")],
-    "cup": THINGS["stats"],
     # a bowl on a pillar, the plugin makes the fire
-    "fire": [((4, 0, 4), (12, 1.5, 12), "night"), ((5, 1.5, 5), (11, 3, 11), "honey"), ((6, 3, 6), (10, 18, 10), "coal"), ((5.4, 9, 5.4), (10.6, 10.4, 10.6), "gold"), ((5, 18, 5), (11, 19.4, 11), "honey"),
-             ((3.4, 19.4, 3.4), (12.6, 21.4, 12.6), "black"), ((2.4, 21.4, 2.4), (13.6, 23.4, 13.6), "gold"), ((3.6, 23.4, 3.6), (12.4, 23.5, 12.4), "red")],
-    "crate": CRATE, "crate_lid": LID, "gift": GIFT, "gift_lid": BOW,
-    "bomb": ball(8, 7.6, 8, 7, "gold", "sun") + FUSE,
-    "ball": ball(8, 8, 8, 8, "black", "coal") + [((-.2, 7, 5), (16.2, 9.4, 11), "yellow"), ((5, 7, -.2), (11, 9.4, 16.2), "yellow"), ((1.9, 7, 1.9), (14.1, 9.4, 14.1), "yellow")] + [((6.6, 15.6, 6.6), (9.4, 17, 9.4), "steel"), ((7.5, 17, 7.5), (8.5, 19, 8.5), "red")],
+    "fire": [((3, 0, 3), (13, 1.5, 13), "night"), ((4, 1.5, 4), (12, 3, 12), "honey"), ((5, 3, 5), (11, 4.2, 11), "coal"), ((6, 4.2, 6), (10, 18, 10), "coal"), ((5.4, 9, 5.4), (10.6, 10.4, 10.6), "gold"),
+             ((5, 17, 5), (11, 18.4, 11), "honey"), ((4, 18.4, 4), (12, 20, 12), "black"), ((3, 20, 3), (13, 21.6, 13), "black"), ((3.6, 21.6, 3.6), (12.4, 22.2, 12.4), "wine")]
+            + mirror([((2, 21.6, 2), (3.6, 23.4, 14), "gold")]) + [((3.6, 21.6, z), (12.4, 23.4, z + 1.6), "gold") for z in (2, 12.4)]
+            + mirror([((1.4, 19.4, z), (3.6, 24.8, z + 2.2), "honey") for z in (1.4, 12.4)])
+            + mirror([((5.4, 4.2, z), (6.6, 9, z + 1.2), "gold") for z in (5.4, 9.4)])
+            + [((x, 22.2, z), (x + w, 22.2 + h, z + w), c) for x, z, w, h, c in ((4.2, 4.4, 2.6, 1.4, "coal"), (7.2, 4, 2.2, 1, "ember"), (9.6, 5, 2.4, 1.6, "coal"), (4, 7.4, 2, .9, "ember"), (6.4, 6.8, 3, 1.9, "coal"),
+                                                                              (9.8, 8, 2, 1, "ember"), (4.4, 9.8, 2.4, 1.5, "coal"), (7.2, 10, 2, 1.1, "ember"), (9.4, 10.2, 2, 1.4, "coal"))],
+    "bomb": ball("bomb") + FUSE,
+    "ball": ball("ball"),
     # a plate that shoots people away, in the way of +z
     "pad": [((-6, 0, -6), (22, 1, 22), "night"), ((-5, 1, -5), (21, 1.6, 21), "coal")] + [((-6, .1, z), (-5.4, 1.5, z + 2), "yellow") for z in range(-6, 22, 4)] + [((21.4, .1, z), (22, 1.5, z + 2), "yellow") for z in range(-6, 22, 4)]
            + [b for k in (-3, 4, 11) for i in range(6) for b in (((8 - (6 - i) * 1.6, 1.6, k + i), (8 - (6 - i) * 1.6 + 3, 2, k + i + 1), "cyan"), ((8 + (6 - i) * 1.6 - 3, 1.6, k + i), (8 + (6 - i) * 1.6, 2, k + i + 1), "cyan"))],
@@ -107,6 +136,10 @@ MODELS = {
              + [((8 - w, .9, 11 - i), (8 + w, 1, 12 - i), "white") for i, w in enumerate((2, 2, 2, 2, 2, 2, 6, 5, 4, 3, 2, 1))],
     "pointer": [((8 - i - .5, i * 1.2, 6), (8 + i + .5, (i + 1) * 1.2, 10), "red") for i in range(6)] + [((1.6, 7.2, 5.4), (14.4, 9.4, 10.6), "gold")],
 }
+
+# made in Gennie: which model, which part of it, and how high its foot is there (a lid has its own foot). Fun.java has the same heights.
+MADE = {"cup": ("stats", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12)}
+DENSE = {"stage": 2, "crown": 2, "fire": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
 
 SLICES = [("250", "E8382F"), ("750", "F6F1E4"), ("1.5K", "2563BE"), ("500", "FFC62B"), ("5K", "8B4DE0"), ("250", "F6F1E4"), ("2.5K", "2B8A44"), ("1K", "FFC62B"), ("500", "E8382F"), ("10K", "23262E")]
 
@@ -122,7 +155,7 @@ def wheel():
     for i, (_, c) in enumerate(SLICES):
         a = 360 / n * (i - .5) - 90
         d.pieslice([36, 36, big - 37, big - 37], a, a + 360 / n, fill=rgb(c) + (255,), outline=rgb("15171D") + (255,), width=5)
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 44)
+    font = ImageFont.truetype(str(FONT), 44)
     for i, (t, c) in enumerate(SLICES):
         part = Image.new("RGBA", (big, big))
         light = c in ("F6F1E4", "FFC62B")
@@ -141,25 +174,35 @@ def wheel():
     return im
 
 
+def put(name, elements, texture):
+    (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{texture}", "particle": f"boomcity:item/plaza/{texture}"},
+                                                                  "elements": elements}, separators=(",", ":")) + "\n", newline="\n")
+
+
 def main():
+    disc = A / "textures/item/plaza/wheel.png"
+    disc = wheel() if FONT.exists() else Image.open(disc).copy()      # without the font the wheel stays as it is
     for k in ("items", "models/item", "textures/item"):
         shutil.rmtree(A / k / "plaza", ignore_errors=True)
         (A / k / "plaza").mkdir(parents=True)
-    im = Image.new("RGBA", (16, 16))
-    for i, c in enumerate(KEYS):
-        im.paste(rgb(COLORS[c]) + (255,), (i % 8 * 2, i // 8 * 2, i % 8 * 2 + 2, i // 8 * 2 + 2))
-    im.save(A / "textures/item/plaza/colors.png")
-    wheel().save(A / "textures/item/plaza/wheel.png")
+    disc.save(A / "textures/item/plaza/wheel.png")
+    atlas = Atlas({n: rgb(c) for n, c in COLORS.items()})
+    keys = {}
     for name, boxes in MODELS.items():
-        out = []
-        for a, b, c in boxes:
+        for n, (a, b, c) in enumerate(boxes):
             assert all(-16 <= v <= 32 for v in (*a, *b)) and all(p < q for p, q in zip(a, b)), (name, a, b)
-            i = KEYS.index(c)
-            uv = [i % 8 * 2 + .5, i // 8 * 2 + .5, i % 8 * 2 + 1.5, i // 8 * 2 + 1.5]
-            out.append({"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b], "faces": {s: {"uv": uv, "texture": "#0"} for s in ("north", "south", "east", "west", "up", "down")}})
-        (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": "boomcity:item/plaza/colors", "particle": "boomcity:item/plaza/colors"}, "elements": out}, separators=(",", ":")) + "\n", newline="\n")
+            for side in SIDES:
+                keys[name, n, side] = atlas.side(c, a, b, side, DENSE.get(name, 1), n)
+    atlas.pack().save(A / "textures/item/plaza/surfaces.png")
+    for name, boxes in MODELS.items():
+        put(name, [{"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b], "faces": {s: {"uv": atlas.uv(keys[name, n, s]), "texture": "#0"} for s in SIDES}}
+                   for n, (a, b, _) in enumerate(boxes)], "surfaces")
+    for name, (made, group, foot) in MADE.items():
+        texture = name.removesuffix("_lid")
+        gennie.texture(made).save(A / f"textures/item/plaza/{texture}.png")
+        put(name, gennie.rounded(gennie.down(gennie.boxes(made, group), foot)), texture)
     (A / "models/item/plaza/wheel.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": "boomcity:item/plaza/wheel"}}) + "\n", newline="\n")
-    for name in [*MODELS, "wheel"]:
+    for name in [*MODELS, *MADE, "wheel"]:
         (A / f"items/plaza/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
 
 
