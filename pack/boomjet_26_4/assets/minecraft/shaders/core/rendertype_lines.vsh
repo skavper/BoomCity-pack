@@ -47,8 +47,12 @@ void main() {
     cylindricalVertexDistance = fog_cylindrical_distance(Position);
     vertexColor = Color;
 
-    // BoomJet: the outline of the block that the eye is in. The jet has unseen blocks there, see Grip in the plugin.
+    // BoomJet: outlines of the unseen blocks around the pilot's eye, see Grip in the plugin. The jet is fast, so the outlined
+    // block can be up to two blocks behind. Someone who stands or sneaks on a block or slab keeps every outline but that of
+    // the block the eye is in: their eye is always at one of these four heights in its block.
     vec3 corner = Position - CameraOffset;
-    bool here = all(greaterThan(corner, vec3(-0.02))) && all(lessThan(corner, vec3(1.02)));
-    if (here && dot(Color.rgb, vec3(1.0)) < 0.01 && Color.a < 0.9) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vec4 stand = abs(vec4(fract(-CameraOffset.y)) - vec4(0.62, 0.27, 0.12, 0.77));
+    float reach = min(min(stand.x, stand.y), min(stand.z, stand.w)) < 0.003 ? 0.02 : 2.02;
+    bool near = all(greaterThan(corner, vec3(-reach))) && all(lessThan(corner, vec3(1.0 + reach)));
+    if (near && dot(Color.rgb, vec3(1.0)) < 0.01 && Color.a < 0.9) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
