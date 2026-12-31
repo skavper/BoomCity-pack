@@ -64,7 +64,7 @@ bool isHidden(int mark, vec2 window) {
 
 // ===== SMOOTH HUD: text that moves by itself in every frame. Smooth.java makes it =====
 // The font puts the text 10000 pixels too low for each side number, so normal text can never be taken for smooth text.
-//   side 1 = middle of the screen, 2 = right edge, 3 = left edge
+//   side 1 = middle of the screen, 2 = right edge, 3 = left edge. 4 is the party list, which only goes to the left edge
 // boomweapons:space puts it 4096 * band too far right.  band = look + 8 * easing
 // The colour is not a colour, it holds the move:
 //   red   = start: world game time modulo 240, or 255 = stands still
@@ -149,6 +149,13 @@ void main() {
             textColor = smoothText(side, pos, Color);
             toRight = side == 2;
             toLeft = side == 3;
+        }
+        // PARTY LIST: the list on the left of BoomVoxels, see Hud.java. It has its real colours, because of the heads.
+        if (side == 4) {
+            pos.y -= SMOOTH_LOW * 4.0;
+            restY = 0.0;
+            toRight = false;
+            toLeft = true;
         }
         if (toRight || toLeft) {
             float guiWidth = 2.0 / ProjMat[0][0];
