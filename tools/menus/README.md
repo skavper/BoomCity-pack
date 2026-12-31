@@ -11,9 +11,10 @@
 
 Without a picture the menu still works, the place of the weapon is just empty. After 2 weapons of a kind the cards get a second page.
 
-- **No scrolling:** the server can't see the screen or the GUI scale of a player. So the first `/menu` asks once to click the lowest button
-  that is in view. The button of each size ends where that size ends. `- Size +` at the top changes it later. The sizes are 320 x 188 (fits
-  every normal screen), and 1.5, 2 and 2.4 times that.
+- **No scrolling:** the server is never told how big a window is, but a shader of the pack knows. So the first `/menu` shows a page with one
+  OPEN button. It has a copy for every size, `text.vsh` only shows the one that fits, and a click on it tells the plugin the size. When the
+  window changes later, the shader shows a FIT SCREEN button. Games that skip our shader (Iris with shaders on) start small and get `- Size +`.
+  The sizes are 320 x 188 (fits every normal screen), and 1.5, 2 and 2.4 times that.
 - **No white border:** the game draws one around the text block of a dialog after a click. The page is exactly as big as that block, so its
   dark edge covers it. `MenuArt.java` in the plugin explains how a line can reach the edges.
 - **The city** in `city/` is a picture of `boom_city.schem`. `city/picture.py` makes it again, for another place or another map.
