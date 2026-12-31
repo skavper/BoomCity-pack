@@ -106,21 +106,23 @@ def city(k): return Image.open(f"{HERE}/city/{dict((v[0],n) for n,v in SIZES.ite
 
 # ---------- pages ----------
 TABS=(('GUNS',8,40),('QUESTS',51,48),('STORE',102,44))
-def page(k,lines,tab):
+def page(k,lines,tab,money):
+    """money: with the box for the money of a match. It is in the background, because in the smallest size no line of text is left between that and the numbers."""
     im=city(k); assert im.size==(int(W*k)*2,(lines*9+8)*2),im.size
     im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(3*k))).enhance(1.1); im.alpha_composite(Image.new('RGBA',im.size,(16,24,40,105))); p=Art(k,im)
     for t,x,w in TABS: p.box(x,8.5,w,16,DARK if t==tab else BLACK,YEL if t==tab else None)
+    if money: p.box(226,8.5,66,16); p.put(coin(k,11),229,11)
     p.box(295,8.5,17,16,hx('d8483c'))
     for i in range(6): p.rect(300.5+i,13.5+i,1,1,WHITE); p.rect(305.5-i,13.5+i,1,1,WHITE)
     return p
 def edge(p):
     """The game draws a white line on the edge of the block that was clicked. This lies exactly on top of it."""
     w,h=p.im.size; d=ImageDraw.Draw(p.im); [d.rectangle((i,i,w-1-i,h-1-i),outline=INK) for i in range(3)]; return p.im
-def guns(k,lines):
-    p=page(k,lines,'GUNS'); p.box(200,31,112,150); p.box(204,35,104,46,DARK); p.put(glow(k,104,46,52,24,60,30,hx('ff9a1f'),60),204,35); return edge(p)
-def quests(k,lines):
-    p=page(k,lines,'QUESTS'); p.box(8,98,80,83); p.mid(weapon('dynamite',56,38,k),48,121); p.box(96,31,216,21); return edge(p)
-def store(k,lines): return edge(page(k,lines,'STORE'))
+def guns(k,lines,money=False):
+    p=page(k,lines,'GUNS',money); p.box(200,31,112,150); p.box(204,35,104,46,DARK); p.put(glow(k,104,46,52,24,60,30,hx('ff9a1f'),60),204,35); return edge(p)
+def quests(k,lines,money=False):
+    p=page(k,lines,'QUESTS',money); p.box(8,98,80,83); p.mid(weapon('dynamite',56,38,k),48,121); p.box(96,31,216,21); return edge(p)
+def store(k,lines,money=False): return edge(page(k,lines,'STORE',money))
 
 def play(k,lines):
     """Where a group picks its world. No tabs, because it belongs to a square and not to /menu."""
@@ -223,7 +225,6 @@ def play_pieces(k):
     for n in range(1,6): [add(f'party_{n}'+'_on'*on,1,74,22,lambda p:people(p,n,on)) for on in(0,1)]
     add('prize',2,99,20,lambda p:(p.box(0,0,99,20),p.put(coin(k,11),5,4.5))); [add(f'go_{c}',2,99,20,lambda p:button(p,99,20,c)) for c in('green','grey','red')]
     add('locked',2,52,11,lambda p:(p.box(0,0,52,11),p.put(padlock(k),3,2)))        # on the page of the guns
-    add('purse',2,66,16,lambda p:(p.box(0,0,66,16),p.put(coin(k,11),3,2.5)))   # the money, only in a match
     return o
 
 def small(im):
@@ -238,7 +239,7 @@ def main():
     os.makedirs(T); Image.new('RGBA',(1,9),(0,0,0,1)).save(f'{T}/hit.png'); write('hit',[{'type':'bitmap','file':'boomcity:font/menus/hit.png','height':9,'ascent':7,'chars':['\ue0ff']}])
     for size,(k,lines) in SIZES.items():
         os.makedirs(f'{T}/{size}'); code=0xE100; by={0:[],1:[],2:[],4:[],5:[]}; where={}
-        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {}),'play':(play(k,lines),0,0,0),**play_pieces(k)}   # new ones at the end: the numbers of the older ones stay, so an older plugin still works with this pack
+        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {}),'play':(play(k,lines),0,0,0),**play_pieces(k),**{n+'_money':(f(k,lines,True),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))}}   # new ones at the end: the numbers of the older ones stay, so an older plugin still works with this pack
         for n,(im,layer,dx,dy) in todo.items():
             if im.height%2: q=Image.new('RGBA',(im.width,im.height+1)); q.paste(im); im=q
             out=[]
