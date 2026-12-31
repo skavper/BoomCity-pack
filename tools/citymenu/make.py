@@ -47,7 +47,7 @@ def main():
     im=new(); [tiny(im,c[1],0,8*i) for i,c in enumerate(CITIES)]; sign(im,SKULL,50,0); todo.append(('hero',mark(im,'hero',unit=306),7,20,306,1))
     for i,(n,title,houses,blocks) in enumerate(CITIES):
         for l,level in enumerate(levels):
-            im=new(); w=text(im,f"${money(float(worlds[i]['prize'])*float(level['prize']))}"); text(im,f'{houses} houses',0,8); text(im,f'{blocks} blocks',0,16)
+            im=new(); w=text(im,f"{money(float(worlds[i]['prize'])*float(level['prize']))} XP"); text(im,f'{houses} houses',0,8); text(im,f'{blocks} blocks',0,16)
             todo.append((f'info_{i}_{l}',mark(im,'info',i,unit=98,b=w),23,60,98,5))
         im=new(); w=tiny(im,title); todo.append((f'tab_{i}',mark(im,'tab',i,unit=62,b=w),7+61.25*i,106,62,1))
         todo.append((f'city_{i}',mark(Image.open(f'{HERE}/cities/{n}.png').convert('RGBA'),'city',i,unit=200),112,5,200,3))
@@ -71,7 +71,7 @@ def main():
     shaders()
     print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 def shaders():
-    menu=open(f'{HERE}/menu.glsl').read(); m=json.load(open(f'{PACK}/pack.mcmeta')); have={e['directory']:e for e in m['overlays']['entries']}
+    menu=open(f'{HERE}/menu.glsl').read().replace('//CHANGELOG\n',open(f'{HERE}/../changelog/changelog.glsl').read()); m=json.load(open(f'{PACK}/pack.mcmeta')); have={e['directory']:e for e in m['overlays']['entries']}
     for v in(2,3,4):
         s=open(f'{HERE}/text_26_{v}.fsh').read(); inc='#moj_import' if v==2 else '#include'
         gate='#if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)\n'
