@@ -1,0 +1,29 @@
+{
+ "nuke.boom": {
+  "sounds": [
+   {
+    "name": "warjet:nuke/boom",
+    "attenuation_distance": 400,
+    "stream": true
+   }
+  ]
+ },
+ "nuke.siren": {
+  "sounds": [
+   {
+    "name": "warjet:nuke/siren",
+    "attenuation_distance": 300,
+    "stream": false
+   }
+  ]
+ },
+ "nuke.whistle": {
+  "sounds": [
+   {
+    "name": "warjet:nuke/whistle",
+    "attenuation_distance": 120,
+    "stream": false
+   }
+  ]
+ }
+}
