@@ -8,6 +8,7 @@ import clipping
 
 A = Path(__file__).resolve().parents[2] / "pack/assets/boomcity"
 YELLOW, BLACK, DARK, PLATE, CYAN, GREY = "F2B01E", "15161B", "2B2E37", "353944", "4FD0EE", "6B717F"
+RED, EMBER = "D8362E", "FF8A1E"
 SIDES = ("north", "south", "east", "west", "up", "down")
 
 
@@ -75,7 +76,30 @@ def pad():
     return parts
 
 
-MADE = {"pad": pad}
+def border(x0, x1, y0, y1, z0, z1, many):
+    """The even yellow and black pieces of the BOOM CITY sign, next to each other along x."""
+    wide = (x1 - x0) / many
+    return [((x0 + n * wide, y0, z0), (x0 + (n + 1) * wide, y1, z1), BLACK if n % 2 else YELLOW, True) for n in range(many)]
+
+
+def stage():
+    """The floor under the three steps of the podium. It is 2.6 times as big in the game."""
+    return [((-15, 0, -1), (31, 1.5, 16), DARK, False)] + border(-15, 31, 0, 1.6, 16, 17, 23)
+
+
+def fire():
+    """A bowl on a pillar beside the podium. The plugin makes the fire."""
+    parts = [((3, 0, 3), (13, 3, 13), DARK, True), ((5, 3, 5), (11, 18, 11), PLATE, True), ((3, 18, 3), (13, 20, 13), DARK, True), ((3, 20, 3), (13, 22, 13), EMBER, False)]
+    parts += [((1, 20, z), (15, 24, z + 2), YELLOW, True) for z in (1, 13)] + [((x, 20, 3), (x + 2, 24, 13), YELLOW, True) for x in (1, 13)]
+    return parts
+
+
+def pointer():
+    """The arrow at the top of the wheel. It points down."""
+    return [((1, 7, 5), (15, 10, 11), YELLOW, True)] + [((8 - w, 7 - 1.4 * (n + 1), 6), (8 + w, 7 - 1.4 * n, 10), RED, False) for n, w in enumerate((6, 5, 4, 2.5, 1))]
+
+
+MADE = {"pad": pad, "stage": stage, "fire": fire, "pointer": pointer}
 
 
 def main():

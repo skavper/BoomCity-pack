@@ -1,6 +1,6 @@
 """The big things that stand in the lobby: the podium, the lucky wheel, the crates, the golden bomb, the ball and the launch pads.
 python3 tools/lobbybar/props.py      (needs Pillow), then python3 tools/build.py
-Most models are lists of boxes, which paint.py gives their surface. The crate, the gift, the cup, the bombs, the pad and the stand of the wheel are made in Gennie (gennie.py); wheel.py draws the wheel. 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
+Most models are lists of boxes, which paint.py gives their surface. The crate, the gift, the cup, the bombs, the pad and the stand of the wheel are made in Gennie (gennie.py); wheel.py draws the wheel, simple.py makes the plain ones (pad, stage, fire, pointer). 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
 It writes {items,models/item,textures/item}/plaza/ in pack/assets/boomcity. Podium.java, Fun.java, Wheel.java and Toys.java of BoomLobby put them up."""
 import json, math, shutil, sys
 from pathlib import Path
@@ -115,21 +115,7 @@ CROWN += mirror([((4.3, 1.15, 13), (5.9, 2.45, 13.2), "honey"), ((4.6, 1.35, 13.
 
 MODELS = {
     "podium1": plinth(1, 31, "gold", "honey", "sun"), "podium2": plinth(2, 26, "silver", "chrome", "frost"), "podium3": plinth(3, 22, "bronze", "copper", "peach"),
-    # the floor under the three steps. It is 2.6 times as big in the game
-    "stage": [((-15, 0, -1), (31, 1, 17), "night"), ((-14.6, 1, -.6), (30.6, 1.5, 16.6), "coal")]
-             + [((-14.6 + i * 1.413, .1, 16.9), (-14.6 + (i + .5) * 1.413, .95, 17.1), "yellow") for i in range(32)] + [((5.5, 1.5, 9), (10.5, 1.55, 16.6), "carpet")],
     "crown": CROWN,
-    # a bowl on a pillar, the plugin makes the fire
-    "fire": [((2.6, 0, 2.6), (13.4, 1, 13.4), "night"), ((3.4, 1, 3.4), (12.6, 2, 12.6), "honey"), ((4.4, 2, 4.4), (11.6, 3.4, 11.6), "coal"), ((6, 3.4, 6), (10, 18, 10), "iron"), ((5.4, 9, 5.4), (10.6, 10.4, 10.6), "gold"), ((5.6, 13.6, 5.6), (10.4, 14.4, 10.4), "coal"),
-             ((5, 17, 5), (11, 18.4, 11), "honey"), ((4, 18.4, 4), (12, 20, 12), "black"), ((3, 20, 3), (13, 21.6, 13), "coal"), ((3.6, 21.6, 3.6), (12.4, 22.2, 12.4), "wine")]
-            + stripes(3.2, 12.8, 20.2, 21.4, 13, 1.1, .15) + mirror([((2, 21.6, 2), (3.6, 23.4, 14), "gold")]) + [((3.6, 21.6, z), (12.4, 23.4, z + 1.6), "gold") for z in (2, 12.4)]
-            + mirror([((1.4, 19.4, z), (3.6, 24.8, z + 2.2), "honey") for z in (1.4, 12.4)]) + mirror([((1.7, 24.8, z), (3.3, 25.6, z + 1.6), "sun") for z in (1.7, 12.7)])
-            + mirror([((5.2, 3.4, z), (6.4, 9, z + 1.2), "gold") for z in (5.2, 9.6)]) + mirror([((4, 4.2, z), (5.2, 6.4, z + 1.2), "steel") for z in (5.2, 9.6)])
-            # a gas pipe up the side with two clamps, and a small gauge
-            + [((10.4, 3, 7.4), (11.4, 18.4, 8.4), "copper"), ((9.8, 5.6, 7), (11.7, 6.4, 8.8), "steel"), ((9.8, 15.4, 7), (11.7, 16.2, 8.8), "steel"), ((10.2, 11, 7), (12, 12.8, 8.8), "coal"), ((10.5, 11.3, 8.8), (11.7, 12.5, 9.05), "paper"), ((11, 11.8, 9.05), (11.2, 12.4, 9.15), "red")]
-            + mirror([((4.8, y, 11.6), (5.6, y + .8, 11.9), "steel") for y in (2.3,)])
-            + [((x, 22.2, z), (x + w, 22.2 + h, z + w), c) for x, z, w, h, c in ((4.2, 4.4, 2.6, 1.4, "coal"), (7.2, 4, 2.2, 1, "ember"), (9.6, 5, 2.4, 1.6, "coal"), (4, 7.4, 2, .9, "ember"), (6.4, 6.8, 3, 1.9, "coal"),
-                                                                              (9.8, 8, 2, 1, "ember"), (4.4, 9.8, 2.4, 1.5, "coal"), (7.2, 10, 2, 1.1, "ember"), (9.4, 10.2, 2, 1.4, "coal"))],
     # where the Roof Run starts: a steel plate with lamps, and an arrow on green tread
     "start": [((-6, 0, -6), (22, .6, 22), "night"), ((-5.4, .6, -5.4), (21.4, .9, 21.4), "coal"), ((-3.4, .9, -3.4), (19.4, 1.1, 19.4), "leaf"), ((-2.8, 1.1, -2.8), (18.8, 1.2, 18.8), "green")]
              + [((x + (i % 2) * .8, 1.2, z), (x + (i % 2) * .8 + .7, 1.28, z + .25), "leaf") for i, z in enumerate(range(-2, 18, 2)) for x in range(-2, 18, 2)]
@@ -138,7 +124,6 @@ MODELS = {
              + [((-1.6 + i * 1.6 + (j % 2) * .8, 1.28, 14.4 + j * 1.6), (-.8 + i * 1.6 + (j % 2) * .8, 1.36, 16 + j * 1.6), "white") for j in range(2) for i in range(12)]
              + [((8 - w - .5, 1.28, 10.8 - i), (8 + w + .5, 1.4, 12.1 - i), "night") for i, w in enumerate((2, 2, 2, 2, 2, 2, 6, 5, 4, 3, 2, 1))]
              + [((8 - w, 1.4, 11 - i), (8 + w, 1.62, 12 - i), "white") for i, w in enumerate((2, 2, 2, 2, 2, 2, 6, 5, 4, 3, 2, 1))],
-    "pointer": [((8 - i - .5, i * 1.2, 6), (8 + i + .5, (i + 1) * 1.2, 10), "red") for i in range(6)] + [((1.6, 7.2, 5.4), (14.4, 9.4, 10.6), "gold")],
     "lamps_on": wheel.lamps(True), "lamps_off": wheel.lamps(False),
     # a post with an arm, a plate hangs on it
     "post": [((5.4, 0, 5.4), (10.6, .8, 10.6), "frame"), ((7.1, .8, 7.1), (8.9, 32, 8.9), "frame")],
@@ -147,7 +132,7 @@ MODELS = {
 # made in Gennie: which model, which part of it, and how high its foot is there (a lid has its own foot). Fun.java has the same heights.
 MADE = {"cup": ("trophy", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12),
         "bomb": ("bomb", None, 0), "ball": ("ball", None, 0), "pad": ("pad", None, 0), "stand": ("stand", None, 0)}
-DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "pointer": 2, "stage": 2, "crown": 2, "fire": 1.5, "lamps_on": 2, "lamps_off": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
+DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "crown": 2, "lamps_on": 2, "lamps_off": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
 
 
 def put(name, elements, texture):
@@ -177,7 +162,7 @@ def main():
     for name, draw in wheel.PICTURES.items():
         draw().save(A / f"textures/item/plaza/{name}.png")
         (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
-    for name in [*MODELS, *MADE, *wheel.PICTURES]:
+    for name in [*MODELS, *MADE, *wheel.PICTURES, *simple.MADE]:
         (A / f"items/plaza/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
     simple.main()
 
