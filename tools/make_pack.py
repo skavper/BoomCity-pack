@@ -239,5 +239,8 @@ with open(f'{RES}/shapes.txt', 'w') as f:
     for i in range(SOLID): f.write(f'{keys[i]}\n')
     for i in range(SOLID, LOOSE): f.write(' '.join(str(n / G) for n in boxes[i]) + '\n')
 print(' '.join(own)); print(len(own), 'materials,', len(lines), 'blocks,', len(own) * len(shapes), 'models,', len(own) * sum(quads), 'quads in memory')
+# Which voxels every cut shape still has, bit = x + 4 z + 16 y, so that loose pieces lie on what is really there. Only the plugin needs it.
+with open(f'{RES}/masks.txt', 'w') as f:
+    for m in shapes[:SOLID]: f.write('%016x\n' % sum(1 << int(x + G * z + G * G * y) for x, y, z in np.argwhere(m)))
 # The server compares this with its plugin, so players never get a pack that does not fit.
 shutil.copy(f'{RES}/shapes.txt', f'{OUT}/assets/boom/shapes.txt')
