@@ -85,9 +85,10 @@ def news(r):
     r(0,0,14,12,hx('1e1e1f')); r(1,1,12,10,hx('6d6d6e')); r(2,2,10,7,hx('d0d1d4')); r(1,9,12,2,hx('313233'))
     for i,c in enumerate(('6cc349','ffc42b','4e9bff')): r(3,3+2*i,1,1,hx(c)); r(5,3+2*i,6-i%2,1,hx('1e1e1f'))
 def check():
-    """The game does not load a font at all when one picture in it has its ascent above its height."""
+    """The game does not load a font at all when one picture in it has its ascent above its height, and leaves out a letter that is bigger than 256 x 256."""
     for f in sorted(os.listdir(FONT)):
         for p in json.load(open(f'{FONT}/{f}'))['providers']: assert p['type']!='bitmap' or p['ascent']<=p['height'],(f,p['file'],p['ascent'],p['height'])
+    for f in os.listdir(TEX): assert f in('pixel.png','tiny.png') or max(Image.open(f'{TEX}/{f}').size)<=256,f
 def main():
     for d in(FONT,TEX): shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
     pictures={}; todo=[]; cards={}                       # todo: name, picture, corner on the page, how high, line of text (what is on top is on a later line)
@@ -128,7 +129,7 @@ def main():
     add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
     im=flat(46,24,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,24,1); add('news',flat(14,24,news),5,2,24,1)      # both have as much air below them, because of check()
     im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
-    im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))]); pictures['start_none']=words(im,'Open',50,7,hx('ffffff'),2,2.5)
+    im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))],1); pictures['start_none']=words(im,'Open',51,7,hx('ffffff'),1,2)
     for n in {'start','start_none',*(t[1] for t in todo)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
     sizes={}
     for size,(k,*_,old) in SIZES.items():
