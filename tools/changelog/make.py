@@ -3,7 +3,7 @@ The shader part is changelog.glsl here. After a change there run tools/citymenu/
 import json,os,shutil,sys
 from PIL import Image,ImageDraw
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; sys.path.insert(0,f'{HERE}/../citymenu')
-from make import DROP,SIZES,mark,new,sign
+from make import DROP,SIZES,mark,new,tiny as text
 import make
 A=f'{ROOT}/pack/assets/boomlobby'; FONT,TEX=f'{A}/font/changelog',f'{A}/textures/font/changelog'; REPO=sys.argv[1] if len(sys.argv)>1 else f'{ROOT}/../boomcity'
 make.KINDS.update(panel=20,filter=21,row=22,head=23,arrow=24,cover=25)
@@ -15,12 +15,6 @@ ASCII=[''.join(chr(r*16+c) if 33<=r*16+c<=126 else '\0' for c in range(16)) for 
 # The small capitals of the game, and in which column and row of its nonlatin_european.png they are. That picture has 16 x 67 letters.
 SMALL='ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ'; CELL=dict(zip(SMALL,[(7+i,37) for i in range(8)]+[(12,9),(15,37)]+[(i,38) for i in(0,1,2,3,4,5,7,8,9,10,11,12,13,14)]))
 EUROPE=[''.join(next((c for c,a in CELL.items() if a==(x,y)),'\0') for x in range(16)) for y in range(67)]
-# Our own small capitals for the words that the shader draws, 5 rows and 2 above them that stay empty.
-TINY={'A':'.###. #...# ##### #...# #...#','C':'.###. #...# #.... #...# .###.','D':'####. #...# #...# #...# ####.','E':'##### #.... ###.. #.... #####','F':'##### #.... ###.. #.... #....','G':'.#### #.... #..## #...# .###.','H':'#...# #...# ##### #...# #...#',
- 'I':'### .#. .#. .#. ###','L':'#.... #.... #.... #.... #####','M':'#...# ##.## #.#.# #...# #...#','N':'#...# ##..# #.#.# #..## #...#','O':'.###. #...# #...# #...# .###.','R':'####. #...# ####. #...# #...#','V':'#...# #...# #...# .#.#. ..#..','X':'#...# .#.#. ..#.. .#.#. #...#'}
-def text(im,s,x=0,y=0):
-    for ch in s.upper(): r=TINY[ch].split(); sign(im,r,x,y+2); x+=len(r[0])+1
-    return x-1
 hx=lambda s,a=255:(int(s[0:2],16),int(s[2:4],16),int(s[4:6],16),a)
 
 def flat(w,h,f):
@@ -50,14 +44,14 @@ def main():
     for size,n in ROWS.items(): pitch=HIGH/n; add(f'row_{size}',mark(new(),'row',unit=104,b=round(pitch*8)),10,0,104,2,True)
     add('head',mark(new(),'head',unit=190,b=HEAD*8),120,0,190,2,True)
     # the same without the shader
-    whole=flat(320,179,page); q=new(); w=text(q,'Changelog'); whole.alpha_composite(q.crop((0,0,w,8)),(160-w//2,3)); add('flat_page_0',whole.crop((0,0,161,179)),0,0,179,0); add('flat_page_1',whole.crop((160,0,320,179)),160,0,179,0)
+    whole=flat(320,179,page); q=new(); w=text(q,'Changelog'); whole.alpha_composite(q.crop((0,0,w,8)),(160-w//2,5)); add('flat_page_0',whole.crop((0,0,161,179)),0,0,179,0); add('flat_page_1',whole.crop((160,0,320,179)),160,0,179,0)
     for i,n in enumerate(FILTERS):
         for on in(0,1):
             f=lambda d:(box(d,0,0,59,18,'d0d1d4' if on else '48494a'),box(d,5,6,5,5,COLOURS[i],COLOURS[i]),d.line((1,16,57,16),hx(COLOURS[i] if on else '313233')))
             im=flat(59,18,f); q=new(); text(q,n)
             for x in range(44):
                 for y in range(8):
-                    if q.getpixel((x,y))[3]: im.putpixel((13+x,5+y),hx('1e1e1f' if on else 'ffffff'))
+                    if q.getpixel((x,y))[3]: im.putpixel((13+x,7+y),hx('1e1e1f' if on else 'ffffff'))
             add(f'flat_filter_{i}'+'_on'*on,im,8+61.25*PLACE[i],20,18,2)
     for i,(x,y) in enumerate(((10,160),(94,160),(118,160),(293,160))):
         def f(d):

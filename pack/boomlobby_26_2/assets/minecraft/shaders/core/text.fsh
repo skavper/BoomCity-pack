@@ -211,7 +211,7 @@ bool logDraw(vec2 q, ivec3 what, ivec3 wide, int green, int clicked, float s, fl
         vec2 p = q - 1.0, size = vec2(59.0, 18.0);
         color = menuButton(p, size, menuHex(on ? 0xD0D1D4 : 0x48494A), menuHex(on ? 0xECEDEE : 0x6D6D6E), menuHex(on ? 0x58585A : 0x313233), down);
         float w = float(wide.b) * menuSnap(1.0), x = 29.5 - (w + 8.0) * 0.5;
-        int ink = menuText(p, vec2(x + 8.0, 3.0 + down), 1.0, ivec2(0), ivec2(wide.b, 8));
+        int ink = menuText(p, vec2(x + 8.0, 5.0 + down), 1.0, ivec2(0), ivec2(wide.b, 5));
         if (ink == 1) color.rgb = on ? LINE : vec3(1.0);
         else if (ink == 2 && !on) color.rgb = vec3(0.12);
         vec2 o = p - vec2(floor(x), 5.0 + down);
