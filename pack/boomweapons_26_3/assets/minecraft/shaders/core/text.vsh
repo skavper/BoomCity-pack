@@ -43,6 +43,19 @@ bool isRightEdge(ivec3 c) {
 const float NARROW = 400.0;       // a window with fewer interface pixels than this is narrow
 const float NARROW_LIFT = 44.0;   // there, it sits this much higher: above the hotbar, not on it
 const float NARROW_LOW = 140.0;   // but only what stands this near to the bottom. The weapon list starts 122 above it.
+
+// ===== MENUS: the server is never told how big a window is, but this shader knows =====
+// Pictures with the colour #FDFEF0 to #FDFEF8 are only drawn in some windows. Nothing else on the server may use these colours. The menus of
+// BoomVoxels use them (MenuArt.java, Fit): only the button that fits is seen, so a click on it tells the server the size.
+//   blue 240 + size: seen when that size fits best, and in the middle of the window.
+//        244 + size: seen when another one does.  248: never seen, so only without this shader
+const vec2 SIZES[3] = vec2[3](vec2(500.0, 335.0), vec2(660.0, 425.0), vec2(790.0, 497.0)); // interface pixels that sizes 1, 2 and 3 need
+
+bool isHidden(int mark, vec2 window) {
+    int fits = 0;
+    for (int i = 0; i < 3; i++) if (all(greaterThanEqual(window + 0.01, SIZES[i]))) fits = i + 1;
+    return mark == 8 || (mark < 4 ? mark != fits : mark - 4 == fits);
+}
 // ===== end of the list =====
 
 #if !defined(AFFECTED_BY_FOG_AND_LIGHT) || !defined(IS_GRAYSCALE)
@@ -114,6 +127,13 @@ void main() {
 #ifndef AFFECTED_BY_FOG_AND_LIGHT
     if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
         ivec3 c = ivec3(round(Color.rgb * 255.0));
+        if (c.rg == ivec2(253, 254) && c.b >= 240 && c.b <= 248) {
+            textColor.rgb = vec3(1.0);
+            vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
+            // The page with these is 768 wide. When that is too wide for the window, the game puts it 10 from the left edge.
+            if (c.b < 244) pos.x -= max(0.0, 394.0 - floor(window.x * 0.5));
+            if (isHidden(c.b - 240, window)) pos.x -= 100000.0;
+        }
         // MONEY: the $1.00 popups of BoomVoxels. The blue is 10 + 28 * row + age in ticks, see Pop in BoomUI.java.
         if ((c.rg == ivec2(86, 255) || c.rg == ivec2(22, 63)) && c.b >= 10 && c.b < 94) {
             float age = float((c.b - 10) % 28);
