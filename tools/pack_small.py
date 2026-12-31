@@ -124,7 +124,9 @@ def join_fonts(files):
         for p in j['providers']:
             at = place.get(texture(p['file'])) if p['type'] == 'bitmap' else None
             if not at: new.append(p); continue
-            sheet, cols, rows, n = at; key = (sheet, p.get('height'), p['ascent'])
+            sheet, cols, rows, n = at; key = (sheet, p.get('height'), p['ascent']); again = 0
+            while key + (again,) in sheets and sheets[key + (again,)][n // cols][n % cols] != '\0': again += 1     # one picture for two letters: the second one needs a part of its own
+            key += (again,)
             if key not in sheets:
                 sheets[key] = [['\0'] * cols for _ in range(rows)]
                 new.append({**p, 'file': sheet, 'chars': sheets[key]})
