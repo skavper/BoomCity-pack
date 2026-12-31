@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "menus")]
 from models import render
+import clipping
 import gennie
 
 PACK = HERE.parents[1] / "pack"
@@ -30,7 +31,7 @@ SLOT, END, HIGH = 26, 2, 26     # one place, the round ends, and how high the ba
 BIG = 32                        # the picture of the chosen place, which stands out on all sides
 LOW = 3                         # how far the bar is over the bottom
 LINE = 72                       # the game writes the action bar this far over the bottom
-NAME = 13                       # the letters of the name start this far over the bar
+NAME = 39                       # the letters of the name start this far over the bar. The level bar is in between, see tools/hud/hud.py
 THINGS = ["play", "shop", "quests", "stats", "players", "players_off"]
 DARK, EDGE, WELL = (0, 0, 0, 150), (255, 255, 255, 38), (255, 255, 255, 20)
 GOLD, SHINE, GLOW = (255, 200, 48, 255), (255, 235, 150, 255), (70, 48, 6, 205)
@@ -45,7 +46,7 @@ def models():
         pic = gennie.texture(made)
         (gennie.grey(pic) if made != name else pic).save(A / f"textures/item/lobby/{name}.png")
         (A / f"models/item/lobby/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/lobby/{name}", "particle": f"boomcity:item/lobby/{name}"},
-            "elements": gennie.rounded(gennie.boxes(made)), "display": DISPLAY}, separators=(",", ":")) + "\n", newline="\n")
+            "elements": clipping.settle(gennie.rounded(gennie.boxes(made))), "display": DISPLAY}, separators=(",", ":")) + "\n", newline="\n")
         (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}) + "\n", newline="\n")
 
 
