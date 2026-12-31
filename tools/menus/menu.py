@@ -2,7 +2,8 @@
 Run it again after a weapon model changed or a weapon was added, then python3 tools/build.py.
 
 The weapons are pictures of the pack's own item models (WEAPONS below), the city is a picture of the map (city/picture.py), the letters are
-Oswald (font/, free to use: SIL Open Font License).
+Minecraft's own: the fonts point at the game's ascii.png, so there is no copy of it here. The look is that of the boxes on the screen, see
+tools/hud/hud.py: see-through black with round corners, gold for what is chosen, small icons.
 
 How a menu works: a dialog is lines of text 9 pixels apart, and every picture is a letter of a font. All coordinates here are for the
 smallest size, 320 x 188. The other sizes are 1.5 and 2 times that. A line's letters have no fixed order, so what lies on top goes on a
@@ -10,7 +11,7 @@ later line: layer 0 (background) on the first line, 1 (boxes), 2 (pictures, butt
 y 31, layer 2 at 22, text at 13. Nothing over 256 x 256."""
 import json,math,os,shutil,sys
 import numpy as np
-from PIL import Image,ImageDraw,ImageFilter,ImageFont,ImageEnhance
+from PIL import Image,ImageDraw,ImageFilter,ImageEnhance
 from models import render
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.dirname(HERE)); A=f'{ROOT}/pack/assets'
 # The id of the weapon in Arm.java of the plugin, and the model that people hold.
@@ -23,35 +24,17 @@ STORE={'every_weapon':('rocket','big_bomb','dynamite'),'guns':('rocket','missile
  'boom':('big_bomb','rocket','dynamite'),'coins_1':(2,1),'coins_2':(3,2),'coins_3':(5,4,3,2,1),'coins_4':(6,5,4,3,2)}
 # size: how much bigger, lines of text. The page is as big as the text block of the dialog: 320 * k wide, 9 * lines + 8 high.
 SIZES={'s':(1,20),'m':(1.5,31),'l':(2,41)}
-# text style: height of a capital, weight, outline. Without an outline there is a shadow, and _ink is dark text without one.
-STYLES={'sm':(5,700,0),'md':(6.6,600,0),'lg':(10,600,1),'xl':(15,700,2),'sm_ink':(5,700,0),'md_ink':(6.6,600,0)}
-LETTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$£€%+-/.,!?:'()>&#"
+# text style: how many times as big as Minecraft's normal letters, which have capitals of 7.
+STYLES={'sm':1,'md':1,'lg':2,'xl':2,'sm_ink':1,'md_ink':1}
 W,H=320,188
+# How far the game goes on after each letter, and where the letters are in its ascii.png.
+WIDTHS={c:w for c,w in json.load(open(f'{ROOT}/tools/boomcity_ui/art/minecraft_widths.json')).items() if len(c)==1 and '!'<=c<='~'}|{'£':6}
+ROWS=[''.join('£' if r*16+c==0x9c else chr(r*16+c) if 33<=r*16+c<=126 else '\0' for c in range(16)) for r in range(16)]
 hx=lambda s,a=255:(int(s[0:2],16),int(s[2:4],16),int(s[4:6],16),a)
-INK=hx('0d0e11'); BODY=hx('1a1c21'); CARD=hx('343740'); EDGE=hx('121317'); WHITE=hx('f4f1ea'); GREY=hx('9b9ea8'); TAB=hx('b9bbc2'); YEL=hx('ffc61e'); GRN=hx('5fd35a'); LINE=hx('3b3f4b'); BLACK=hx('0a0b0d')
+INK=hx('0d0e11'); WHITE=hx('ffffff'); YEL=hx('ffd24a'); GRN=hx('9be86a'); BLACK=(0,0,0,122); DARK=(0,0,0,170); LIGHT=(255,255,255,46)
 KINDS={'red':'ff5a48','teal':'35d0c0','blue':'4a9bff','yellow':'ffc61e'}                      # quests
-GLOWS={'gold':('8a5a10','ff9d14','160f05'),'purple':('5b2a8c','9b3dff','12081d'),'blue':('1d4a94','2b7dff','071022')}   # store: border, glow, inside
-BUTTONS={'yellow':('ffc61e','ffdf7a','b98500'),'grey':('3a3d46','4b4f5a','24262c'),'green':('42b62f','8df06c','2a7d1c')}
-
-# ---------- letters ----------
-fonts,glyphs={},{}
-def font(px,wt):
-    """px: how high a capital is, in texture pixels."""
-    n=px
-    while (px,wt) not in fonts:
-        f=ImageFont.truetype(f'{HERE}/font/Oswald.ttf',int(n)); f.set_variation_by_axes([wt]); n+=1
-        if -f.getbbox('H',anchor='ls')[1]>=round(px): fonts[px,wt]=f
-    return fonts[px,wt]
-def letter(k,st,ch):
-    """(picture with its dark outline or shadow, how far it reaches above the capitals, how far the game should go on)"""
-    if (k,st,ch) not in glyphs:
-        cap,wt,o=STYLES[st]; px=round(cap*k*2); f=font(px,wt); o*=max(1,round(k)); d=0 if o or '_' in st else max(1,round(k*.7)); b=f.getbbox(ch,anchor='ls'); w,h=b[2]-b[0]+2*o+d,b[3]-b[1]+2*o+d
-        def mask(x,y,s=0): m=Image.new('L',(w,h)); ImageDraw.Draw(m).text((x+o-b[0],y+o-b[1]),ch,font=f,fill=255,anchor='ls',stroke_width=s); return np.asarray(m).astype(float)
-        on=mask(0,0); a=mask(0,0,o) if o else np.maximum(on,mask(d,d)*.6); c=np.where(a>0,on/np.maximum(a,1)*255,0).clip(0,255)
-        glyphs[k,st,ch]=(Image.fromarray(np.dstack([c,c,c,a]).astype('uint8'),'RGBA'),-b[1]+o-px,max(1,round(f.getlength(ch)/2+.12*k)))
-    return glyphs[k,st,ch]
-space=lambda k,st:round(STYLES[st][0]*k*.4)
-step=lambda k,st,ch:space(k,st) if ch==' ' else letter(k,st,ch)[2]
+GLOWS={'gold':'ffb52e','purple':'b06bff','blue':'4aa3ff'}   # store
+BUTTONS={'yellow':('ffd24a','ffe58c','c98f14'),'grey':None,'green':('56b947','8fe07c','35832c')}      # face, light, shade
 
 # ---------- drawing ----------
 class Art:
@@ -59,18 +42,22 @@ class Art:
     def __init__(s,k,im=None,w=0,h=0): s.u=k; s.k=k*2; s.im=im or Image.new('RGBA',(math.ceil(w*k)*2,math.ceil(h*k)*2))
     def rect(s,x,y,w,h,c):
         x0,y0=round(x*s.k),round(y*s.k); s.im.alpha_composite(Image.new('RGBA',(max(1,round((x+w)*s.k)-x0),max(1,round((y+h)*s.k)-y0)),c),(x0,y0))
-    def box(s,x,y,w,h,fill,line,t=.5): s.rect(x+t,y+t,w-2*t,h-2*t,fill); s.outline(x,y,w,h,line,t)
-    def outline(s,x,y,w,h,c,t=.5): s.rect(x,y,w,t,c); s.rect(x,y+h-t,w,t,c); s.rect(x,y+t,t,h-2*t,c); s.rect(x+w-t,y+t,t,h-2*t,c)
+    def box(s,x,y,w,h,fill=BLACK,line=None):
+        """Round corners, like the boxes on the screen: the corner is empty and its two neighbours are half there."""
+        x0,y0,x1,y1=(round(v*s.k) for v in(x,y,x+w,y+h)); w,h=x1-x0,y1-y0; u=round(s.k)
+        def shape(i):
+            m=np.zeros((h,w)); m[i:h-i,i:w-i]=1
+            for fy in(0,1):
+                for fx in(0,1):
+                    q=m[::-1] if fy else m; q=q[:,::-1] if fx else q; q[i:i+u,i:i+u]=0; q[i+u:i+2*u,i:i+u]=.55; q[i:i+u,i+u:i+2*u]=.55
+            return m
+        def lay(m,c): L=Image.new('RGBA',(w,h),c[:3]+(255,)); L.putalpha(Image.fromarray((m*c[3]).round().astype('uint8'))); s.im.alpha_composite(L,(x0,y0))
+        if fill: lay(shape(0),fill)
+        if line: lay(np.clip(shape(0)-shape(u),0,1),line)
     def poly(s,pts,c):
         L=Image.new('L',(s.im.width*4,s.im.height*4)); ImageDraw.Draw(L).polygon([(x*s.k*4,y*s.k*4) for x,y in pts],fill=c[3]); q=Image.new('RGBA',s.im.size,c); q.putalpha(L.resize(s.im.size,Image.BOX)); s.im.alpha_composite(q)
     def put(s,im,x,y): s.im.alpha_composite(im,(max(0,round(x*s.k)),max(0,round(y*s.k))))
     def mid(s,im,x,y): s.put(im,x-im.width/2/s.k,y-im.height/2/s.k)
-    def text(s,t,x,y,c,st='md',middle=False):
-        """Text that never changes, letter by letter as the game does it. y: the top of the capitals."""
-        X=round(x*s.u)-(sum(step(s.u,st,q) for q in t)//2 if middle else 0); Y=round(y*s.u)
-        for q in t:
-            if q!=' ': g,up,_=letter(s.u,st,q); s.im.alpha_composite(Image.merge('RGBA',[g.getchannel(i).point(lambda v,m=c[i]:v*m//255) for i in range(3)]+[g.getchannel('A')]),(max(0,X*2),max(0,Y*2-up)))
-            X+=step(s.u,st,q)
 def glow(k,w,h,cx,cy,rx,ry,c,a):
     y,x=np.mgrid[0:round(h*k*2),0:round(w*k*2)]; r=np.hypot((x-cx*k*2)/(rx*k*2),(y-cy*k*2)/(ry*k*2)); g=np.zeros((*r.shape,4)); g[...,:3]=c[:3]; g[...,3]=np.clip(1-r,0,1)**1.4*a; return Image.fromarray(g.astype('uint8'),'RGBA')
 pictures={}
@@ -105,81 +92,63 @@ def city(k): return Image.open(f"{HERE}/city/{dict((v[0],n) for n,v in SIZES.ite
 
 # ---------- pages ----------
 TABS=(('GUNS',8,40),('QUESTS',51,48),('STORE',102,44))
-def page(k,lines,tab,tint,dark):
+def page(k,lines,tab):
     im=city(k); assert im.size==(int(W*k)*2,(lines*9+8)*2),im.size
-    im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(4*k))).enhance(.75); im.alpha_composite(Image.new('RGBA',im.size,(*tint,dark))); p=Art(k,im); solid=tab=='GUNS'
-    if tab=='STORE': p.im.alpha_composite(glow(k,W,im.height/k/2,160,110,210,110,hx('b86a00'),90).crop((0,0,*im.size)))
-    if solid: p.rect(0,0,W,29,hx('2f323a')); p.rect(0,29,W,.5,EDGE)
-    for t,x,w in TABS: on=t==tab; p.box(x,8.5,w,16,hx('54575f') if on else hx('17181c'),hx('d9d7d0') if on else EDGE); p.text(t,x+w/2,13.2,WHITE if on else TAB,'md',True)
-    p.rect(170,8.5,52,16,hx('15161a')); p.rect(176,16,5,1,WHITE); p.text('SIZE',196,14,GREY,'sm',True); p.rect(211.5,16,5,1,WHITE); p.rect(213.5,14,1,5,WHITE)
-    p.rect(226,8.5,66,16,hx('15161a')); p.put(coin(k,11),229,11); p.rect(295,8.5,17,16,hx('ff7a1a')); p.text('X',303.5,13.2,INK,'md_ink',True); return p
+    im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(3*k))).enhance(1.1); im.alpha_composite(Image.new('RGBA',im.size,(16,24,40,105))); p=Art(k,im)
+    for t,x,w in TABS: p.box(x,8.5,w,16,DARK if t==tab else BLACK,YEL if t==tab else None)
+    p.box(170,8.5,52,16); p.rect(175,16,5,1,WHITE); p.rect(212,16,5,1,WHITE); p.rect(214,14,1,5,WHITE)
+    p.box(226,8.5,66,16); p.put(coin(k,11),229,11); p.box(295,8.5,17,16,hx('d8483c'))
+    for i in range(6): p.rect(300.5+i,13.5+i,1,1,WHITE); p.rect(305.5-i,13.5+i,1,1,WHITE)
+    return p
 def edge(p):
     """The game draws a white line on the edge of the block that was clicked. This lies exactly on top of it."""
     w,h=p.im.size; d=ImageDraw.Draw(p.im); [d.rectangle((i,i,w-1-i,h-1-i),outline=INK) for i in range(3)]; return p.im
 def guns(k,lines):
-    p=page(k,lines,'GUNS',BODY[:3],226); p.text('LOADOUT',9,31.5,hx('c9cad0'),'sm')
-    p.box(200,31,112,150,hx('24262c'),EDGE,1); p.rect(204,35,104,46,BLACK); p.put(glow(k,104,46,52,24,60,30,hx('ff9a1f'),75),204,35); return edge(p)
+    p=page(k,lines,'GUNS'); p.box(200,31,112,150); p.box(204,35,104,46,DARK); p.put(glow(k,104,46,52,24,60,30,hx('ff9a1f'),60),204,35); return edge(p)
 def quests(k,lines):
-    p=page(k,lines,'QUESTS',(13,16,24),205); G=lambda a:(16,18,24,a)
-    p.box(8,98,80,83,G(190),hx('2f333d')); p.text('BROKEN BY YOU',48,150,GREY,'sm',True); p.mid(weapon('dynamite',56,40,k),48,124)
-    p.box(96,31,216,21,G(225),LINE); p.rect(96,31,1.5,21,YEL); return edge(p)
-def store(k,lines): return edge(page(k,lines,'STORE',(22,15,6),190))
+    p=page(k,lines,'QUESTS'); p.box(8,98,80,83); p.mid(weapon('dynamite',56,38,k),48,121); p.box(96,31,216,21); return edge(p)
+def store(k,lines): return edge(page(k,lines,'STORE'))
 
 # ---------- pieces ----------
 def draw(k,w,h,f): p=Art(k,w=w,h=h); f(p); return p.im
 def button(p,w,h,c):
-    f,hi,lo=map(hx,BUTTONS[c]); p.rect(0,0,w,h,INK); p.rect(1,1,w-2,h-2,f); p.rect(1,1,w-2,.5,hi); p.rect(1,h-2,w-2,1,lo)
-def slanted(p,x,w,h,f,hi,shine=False):
-    s,t=h*.28,(h-2)*.28; a,b=x+1.3,x+w-1.3; p.poly([(x+s,0),(x+w,0),(x+w-s,h),(x,h)],INK); p.poly([(a+t,1),(b,1),(b-t,h-1),(a,h-1)],hx(f)); p.poly([(a+t,1),(b,1),(b-t*.45,1+(h-2)*.45),(a+t*.55,1+(h-2)*.45)],hx(hi))
-    if shine: [p.poly([(q+t,1),(q+t+n,1),(q+n,h-1),(q,h-1)],hx('b9ff9c',90)) for q,n in((a+(b-a)*.72,4),(a+(b-a)*.82,1.6))]
+    if not BUTTONS[c]: p.box(0,0,w,h,DARK); return
+    f,hi,lo=map(hx,BUTTONS[c]); p.box(0,0,w,h,lo); p.box(0,0,w,h-1.5,hi); p.box(0,1,w,h-2.5,f)
 def buy(p,w,h):
-    """A present and a green button. The price goes in the middle of the green part."""
-    g=h*1.15; slanted(p,0,g+.7,h,'f5b32a','ffd765'); u=h/14; q=lambda i,j,w,h,c:p.rect(g/2+(i-3.5)*u,(j+3)*u,w*u,h*u,hx(c))
-    for r in((-.5,1.5,8,2.5,'4a2508'),(0,4,7,4.5,'4a2508'),(0,2,7,1.5,'8a4a16'),(.5,4,6,4,'7a3f12'),(3,2,1,6,'ffd765'),(1.5,.5,1.5,1.5,'4a2508'),(4,.5,1.5,1.5,'4a2508')): q(*r)
-    slanted(p,g-h*.28+.6,w-g+h*.28-.6,h,'42b62f','63d646',True)
-def corners(p,w,h,n=6,t=1.5):
-    for x in(0,w-n): p.rect(x,0,n,t,YEL); p.rect(x,h-t,n,t,YEL)
-    for y in(0,h-n): p.rect(0,y,t,n,YEL); p.rect(w-t,y,t,n,YEL)
-def card(p,on):
-    p.box(0,0,98,68.5,CARD,EDGE,1); p.rect(1,1,96,.5,hx('4a4e59'))
-    if on: x=np.linspace(-1,1,round(192*p.u)); g=np.zeros((round(133*p.u),len(x),4)); g[...,:3]=GRN[:3]; g[...,3]=np.abs(x)**3*150; p.put(Image.fromarray(g.astype('uint8'),'RGBA'),1,1); p.outline(1,1,96,66.5,GRN,1)
-def slot(p,on):
-    p.box(0,0,84,45,CARD if on else hx('272a31'),EDGE,1); p.rect(1,1,82,.5,hx('4a4e59') if on else hx('343740'))
-    if on: p.rect(1,1,3,43,YEL)
+    """A green button with a present. The price goes in the middle of what is right of the present."""
+    button(p,w,h,'green'); g=h*1.15; u=h/14; q=lambda i,j,w,h,c:p.rect(g/2+(i-3)*u,(j+2.5)*u,w*u,h*u,hx(c))
+    for r in((-1,1,9,3,'1d3f1a'),(-.5,4,8,5.5,'1d3f1a'),(0,2,7,1.5,'ffe58c'),(.5,4,6,4.5,'ffd24a'),(3,2,1,6.5,'d8483c'),(1.5,.5,1.5,1.5,'d8483c'),(4,.5,1.5,1.5,'d8483c')): q(*r)
+def corners(p,w,h): p.box(0,0,w,h,None,YEL)
+def card(p,on): p.box(0,0,98,68.5,(24,62,20,150) if on else BLACK)
+def slot(p,on): p.box(0,0,84,45,DARK if on else BLACK,YEL if on else None)
 def quest(p,c,done):
-    p.box(0,0,216,30,hx('3d404b',225) if done else (16,18,24,225),hx('c9c9c9') if done else LINE); p.rect(0,0,1.5,30,hx(c)); n=round(24*p.u)*2; o=Image.new('RGBA',(n*4,n*4))
-    ImageDraw.Draw(o).ellipse((4,4,n*4-4,n*4-4),fill=(10,11,14,200),outline=(150,152,160,255),width=int(5.6*p.u)); p.put(o.resize((n,n),Image.LANCZOS),5,3); p.rect(33,4,.5,22,hx('5a5d67')); p.rect(38,4,1,6,hx(c)); p.rect(38,23.5,80,2,hx('4b4e58'))
-    if not done: p.rect(161,3,52,24,BLACK); p.rect(161,26,52,1,YEL)
-def tab(p,on):
-    p.box(0,0,80,28,hx('4a4d58',200) if on else (16,18,24,210),hx('c9c9c9') if on else LINE); p.outline(54,8,20,12,hx('8c8f99'))
-    if on: p.rect(81.5,0,1,28,WHITE)
+    p.box(0,0,216,30,DARK if done else BLACK,YEL if done else None); p.box(4,3,24,24,hx(c,70)); p.rect(38,24.5,80,2,(255,255,255,50))
+def tab(p,on): p.box(0,0,80,28,DARK if on else BLACK,YEL if on else None); p.box(48,8,28,12)
 def sub(p,name,picture,on):
-    p.box(0,0,74,16,hx('2c2e36') if on else hx('17181d'),EDGE,1); p.rect(3,2,16,12,INK)
-    p.mid(coin(p.u,10) if picture=='coin' else jet(17,12,p.u) if picture=='jet' else weapon(picture,15,11,p.u),11,8)
-    p.text(name.upper(),23,4.7,YEL if on else TAB,'md')
-    if on: p.rect(3,14,68,1.5,YEL)
+    p.box(0,0,74,16,DARK if on else BLACK,YEL if on else None)
+    p.mid(coin(p.u,10) if picture=='coin' else jet(17,12,p.u) if picture=='jet' else weapon(picture,15,11,p.u),12,8)
 def panel(p,w,h,c):
-    a,b,d=map(hx,c); p.box(0,0,w,h,d,a,1); p.put(glow(p.u,w-2,h-2,w*(.5 if w<120 else .4),h*.6,w*.4,h*.43,b,175),1,1)
+    p.box(0,0,w,h,BLACK,hx(c,150)); p.put(glow(p.u,w-4,h-4,w*(.5 if w<120 else .4),h*.6,w*.4,h*.43,hx(c),95),2,2)
 def banner(p,h,top):
     z=p.k; b=city(p.u).crop((round(8*z),round(top*z),round(8*z)+p.im.width,round(top*z)+p.im.height)).filter(ImageFilter.GaussianBlur(1.2*p.u)); v=np.zeros((*b.size[::-1],4)); v[...,:3]=(12,13,18); v[...,3]=np.interp(np.linspace(0,1,b.width),[0,.45,.62,1],[205,50,30,170])
     b.alpha_composite(Image.fromarray(v.astype('uint8'),'RGBA')); p.put(b,0,0); j=jet(200,98,p.u) if h>100 else jet(140,53,p.u)
-    big=h>100; p.put(glow(p.u,304,h,140 if big else 158,h*.62,130 if big else 90,h*.55,hx('ffd9a0'),95),0,0); p.mid(j,132 if big else 156,h*.60 if big else h*.5); p.outline(0,0,304,h,EDGE,1); p.rect(206,h-37,92,11,(13,14,17,215))
+    big=h>100; p.put(glow(p.u,304,h,140 if big else 158,h*.62,130 if big else 90,h*.55,hx('ffd9a0'),95),0,0); p.mid(j,132 if big else 156,h*.60 if big else h*.5); p.box(206,h-38,100,12,DARK)
 def pieces(k):
     """name: (picture, layer, how far its corner is from the place that the plugin names)"""
     o={}; add=lambda n,layer,w,h,f:o.update({n:(draw(k,w,h,f),layer,0,0)})
     for on in(0,1): s='_on'*on; add('slot'+s,1,84,45,lambda p:slot(p,on)); add('card'+s,1,98,68.5,lambda p:card(p,on)); add('tab'+s,1,83,28,lambda p:tab(p,on))
-    add('card_none',1,98,68.5,lambda p:p.outline(0,0,98,68.5,hx('30333b'),1)); add('corners',2,101,71.5,lambda p:corners(p,101,71.5)); add('chip',2,24,10,lambda p:p.rect(0,0,24,10,EDGE))
-    add('equipped',2,42,9.5,lambda p:p.box(0,0,42,9.5,INK,GRN)); add('price',2,46,10,lambda p:(p.rect(0,0,46,10,EDGE),p.put(coin(k,7),2,1.5)))
-    for w in(20,26,32,38,44): add(f'tag_{w}',2,w,9.5,lambda p:(p.rect(0,0,w,9.5,EDGE),p.rect(0,0,1,9.5,hx('8c8f99'))))
-    add('up',2,42,15,lambda p:button(p,42,15,'grey')); [add(f'main_{c}',2,104,20,lambda p:button(p,104,20,c)) for c in BUTTONS]
+    add('card_none',1,98,68.5,lambda p:p.box(0,0,98,68.5,(0,0,0,50))); add('corners',2,98,68.5,lambda p:corners(p,98,68.5)); add('chip',2,32,11,lambda p:p.box(0,0,32,11))
+    add('equipped',2,52,11,lambda p:p.box(0,0,52,11,None,GRN)); add('price',2,52,11,lambda p:(p.box(0,0,52,11),p.put(coin(k,7),3,2)))
+    for w in(20,26,32,38,44): add(f'tag_{w}',2,w,11,lambda p:p.box(0,0,w,11))
+    add('up',2,42,15,lambda p:button(p,42,15,'grey')); add('up_on',2,42,15,lambda p:p.box(0,0,42,15,DARK,YEL)); [add(f'main_{c}',2,104,20,lambda p:button(p,104,20,c)) for c in BUTTONS]
     for of in range(1,6):
-        for n in range(of+1): add(f'bar_{n}_{of}',2,57,2.5,lambda p:[p.rect(i*(58/of),0,58/of-1,2.5,YEL if i<n else hx('43464f')) for i in range(of)])
+        for n in range(of+1): add(f'bar_{n}_{of}',2,24,3,lambda p:[p.rect(i*(25/of),0,25/of-1,3,YEL if i<n else (255,255,255,60)) for i in range(of)])
     for n,c in KINDS.items(): add('quest_'+n,1,216,30,lambda p:quest(p,c,False)); add(f'quest_{n}_on',1,216,30,lambda p:quest(p,c,True))
-    for n in range(1,41): add(f'fill_{n}',2,n*2,2,lambda p:p.rect(0,0,n*2,2,YEL if n==40 else WHITE))
-    add('claim',2,52,24,lambda p:button(p,52,24,'yellow')); add('coin',2,8,8,lambda p:p.put(coin(k,8),0,0)); [add('pip'+'_on'*on,2,7,7,lambda p:p.rect(0,0,7,7,YEL if on else hx('43464f'))) for on in(0,1)]
+    for n in range(1,41): add(f'fill_{n}',2,n*2,2,lambda p:p.rect(0,0,n*2,2,YEL if n==40 else GRN))
+    add('claim',2,52,24,lambda p:button(p,52,24,'yellow')); add('coin',2,8,8,lambda p:p.put(coin(k,8),0,0)); [add('pip'+'_on'*on,2,7,7,lambda p:p.box(0,0,7,7,YEL if on else (255,255,255,60))) for on in(0,1)]
     for n,i in(('featured','missile'),('packs','big_bomb'),('money','coin'),('vehicles','jet')): [add(f'sub_{n}'+'_on'*on,2,74,16,lambda p:sub(p,n,i,on)) for on in(0,1)]
     for n,c in GLOWS.items(): [add(f'panel_{n}_{w}_{h}',1,w,h,lambda p:panel(p,w,h,c)) for w,h in((99,62),(99,66),(150.5,66))]
-    [add(f'buy_{w}',2,w,h,lambda p:buy(p,w,h)) for w,h in((58,13),(56,14),(100,17))]; add('mark',2,1.5,7,lambda p:p.rect(0,0,1.5,7,YEL))
+    [add(f'buy_{w}',2,w,h,lambda p:buy(p,w,h)) for w,h in((58,13),(56,14),(100,17))]; add('mark',2,2,7,lambda p:p.rect(0,0,2,7,YEL))
     [add(f'banner_{h}',1,304,h,lambda p:banner(p,h,t)) for h,t in((59,36),(134,44))]
     for w in WEAPONS:                                                                   # these are placed by their middle
         for n,(x,y) in {'slot':(50,24),'card':(80,32),'big':(92,36),'icon':(18,15)}.items(): im=weapon(w,x,y,k,n!='icon'); o[f'{n}_{w}']=(im,2,-(im.width//2),-(im.height//2))
@@ -217,15 +186,12 @@ def main():
             for o in range(9) if layer else (5,):               # the background starts 4 above the first line
                 write(f'{size}/{layer}_{o}',[{'type':'bitmap','file':f'boomcity:font/menus/{f}.png','height':h,'ascent':7-o-9*(3-layer) if layer else 11-y,'chars':[chr(c)]} for c,f,h,y in g])
         letters={}
-        for st in STYLES:
-            g={c:letter(k,st,c) for c in LETTERS}; up=max(u for _,u,_ in g.values()); up+=up%2; w=max(i.width for i,_,_ in g.values()); h=max(i.height-u for i,u,_ in g.values())+up; h=max(h+h%2,up+16)
-            rows=[LETTERS[i:i+11].ljust(11,'\0') for i in range(0,len(LETTERS),11)]; sheet=Image.new('RGBA',(w*11,h*len(rows)))
-            for i,c in enumerate(LETTERS): sheet.paste(g[c][0],(i%11*w,i//11*h+up-g[c][1]))
-            sheet.save(f'{T}/{size}/{st}.png',optimize=True)
-            # The letters are closer together than the game puts them, so after a letter comes a small step back.
+        for st,z in STYLES.items():
+            z=z*k; high=round(8*z); z=high/8
+            # After a letter comes a small step, because the game rounds the width of a big letter down.
             back={chr((0xF800 if i<0 else 0xF820)+abs(i)):i for i in range(-9,10) if i}
-            for o in range(9): write(f'{size}/{st}_{o}',[{'type':'space','advances':{' ':space(k,st),**back}},{'type':'bitmap','file':f'boomcity:font/menus/{size}/{st}.png','height':h//2,'ascent':7-o+up//2,'chars':rows}])
-            letters[st]={' ':[space(k,st)]*2,**{c:[g[c][2],int(.5+g[c][0].getchannel('A').getbbox()[2]/2)+1] for c in LETTERS}}
+            for o in range(9): write(f'{size}/{st}_{o}',[{'type':'space','advances':{' ':round(4*z),**back}},{'type':'bitmap','file':'minecraft:font/ascii.png','height':high,'ascent':7-o,'chars':ROWS}])
+            letters[st]={' ':[round(4*z)]*2,**{c:[round(w*z),int(.5+(w-1)*z)+1] for c,w in WIDTHS.items()}}
         meta[size]={'k':k,'lines':lines,'width':int(W*k),'pieces':where,'letters':letters}
     out=json.dumps(meta,separators=(',',':')); plugin=os.path.join(sys.argv[1] if len(sys.argv)>1 else os.path.join(ROOT,'..','boomcity'),'voxels/src/main/resources'); open(f'{plugin}/menu.json','w').write(out)
     n=sum(len(f) for _,_,f in os.walk(T)); print(n,'pictures',sum(os.path.getsize(os.path.join(d,x)) for d,_,f in os.walk(T) for x in f)//1024,'KB, menu.json',len(out)//1024,'KB in',plugin)
