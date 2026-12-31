@@ -29,8 +29,18 @@ bool pbrLight(ivec2 at, vec4 colour, out vec4 seen) {
     // Where this pixel is, seen from the eye. The depth is not needed for that.
     float far = 1.0 / gl_FragCoord.w;
     vec2 ndc = gl_FragCoord.xy / ScreenSize * 2.0 - 1.0;
-    vec3 p = vec3((ndc.x + ProjMat[2][0]) * far / ProjMat[0][0], (ndc.y + ProjMat[2][1]) * far / ProjMat[1][1], -far);
-    vec3 dx = dFdx(p), dy = dFdy(p), n = normalize(cross(dx, dy)), v = normalize(-p);
+    vec3 ray = vec3((ndc.x + ProjMat[2][0]) / ProjMat[0][0], (ndc.y + ProjMat[2][1]) / ProjMat[1][1], -1.0), p = ray * far;
+    vec3 dx = dFdx(p), dy = dFdy(p), v = normalize(-ray), n = cross(dx, dy);
+    // At the edge of a side the card also works out pixels beside it, and those may not know where they are. Then n is nothing, which gave black dots
+    // along all edges. The distance that the game hands over is known there too.
+    float slopeX = dFdx(sphericalVertexDistance), slopeY = dFdy(sphericalVertexDistance), area = dot(n, n), len = length(ray);
+    if (!(area > 0.0) || isinf(area)) {
+        vec3 rx = vec3(2.0 / ScreenSize.x / ProjMat[0][0], 0.0, 0.0), ry = vec3(0.0, 2.0 / ScreenSize.y / ProjMat[1][1], 0.0);
+        dx = rx * far + ray * (slopeX - far * dot(ray, rx) / len) / len;
+        dy = ry * far + ray * (slopeY - far * dot(ray, ry) / len) / len;
+        n = cross(dx, dy);
+    }
+    n = normalize(n);
     if (dot(n, v) < 0.0) n = -n;
     vec2 ux = dFdx(texCoord0) * vec2(size), uy = dFdy(texCoord0) * vec2(size);
     float turn = ux.x * uy.y - ux.y * uy.x;
