@@ -55,7 +55,7 @@ def biggest(m):
     return best
 shapes, keys = [], []
 # A shape follows from which of the 8 corners of the block touch a hole. Bit = x + 2 z + 4 y. A quarter turn gives the other ones.
-LEFT, ROUGH = .62, .2
+LEFT, ROUGH = .62, .34
 def turned(key): return sum(1 << (z + 2 * (1 - x) + 4 * y) for x in (0,1) for y in (0,1) for z in (0,1) if key >> (x + 2 * z + 4 * y) & 1)
 def cut(key):
     f = sum((X if x else 1 - X) * (Y if y else 1 - Y) * (Z if z else 1 - Z) for x in (0,1) for y in (0,1) for z in (0,1) if key >> (x + 2 * z + 4 * y) & 1)
@@ -64,8 +64,8 @@ def around(m):
     q = np.pad(m, 1, mode='edge').astype(int)
     return q[2:,1:-1,1:-1] + q[:-2,1:-1,1:-1] + q[1:-1,2:,1:-1] + q[1:-1,:-2,1:-1] + q[1:-1,1:-1,2:] + q[1:-1,1:-1,:-2]
 def smooth(m):
-    """Takes away single voxels that stick out and fills single holes. They cost a lot and look like noise."""
-    n = around(m); m = (m & (n > 1)) | (n > 4)
+    """Fills single holes and takes away voxels that hang on by a thread. Single steps in the edge stay, they show the size of a voxel."""
+    n = around(m); m = (m & (n > 1)) | (n > 5)
     return biggest(m)
 OFTEN = {0b00110011: 4, 0b01010101: 4, 0b11110000: 4}    # a hole on one side, above or below
 for key in range(1, 255):
@@ -81,7 +81,7 @@ def core(kept):
     for q in [(0,0,0)] + list(kept):
         t = np.linspace(0, .5, 9)
         for v in t: d = np.minimum(d, np.maximum(np.maximum(abs(X - .5 - q[0]*v), abs(Y - .5 - q[1]*v)), abs(Z - .5 - q[2]*v)))
-    return biggest(d + noise() * .1 < .3)
+    return biggest(d + noise() * .26 < .36)
 for kept in ([U,D], [U,D], [N,S], [N,S], [D], [U], [N], [N,W], [N,D], [N,U], [N,W,D], [N,S,U,D], [N,S,D], [U,D,N], [N,S,W,E], [N,S,W,E,U,D]):
     shapes.append(core(kept)); keys.append(sum(1 << 'NSWEUD'.index(n) for n, v in zip('NSWEUD', (N,S,W,E,U,D)) if v in kept))
 CORES = len(shapes)
@@ -90,17 +90,18 @@ for deep in (0, 1):
     for side in range(3):
         for _ in range(2):
             d = (Z, 1 - Y, Y)[side]; a, b = ((X, Y), (X, Z), (X, Z))[side]
-            wide = np.maximum(abs(a - .5), abs(b - .5)) + noise() * .12
+            wide = np.maximum(abs(a - .5), abs(b - .5)) + noise() * .3
             pit = (d < .25) & (wide < (.3, .45)[deep]) | (d < .5) & (wide < (0, .3)[deep]) | (d < .75) & (wide < (0, .1)[deep])
             shapes.append(biggest(~pit)); keys.append(side + 3 * deep)
 SOLID = len(shapes)
-# Loose pieces that fly: one to nine voxels, drawn around their own middle.
-def loose(*rows): shapes.append(np.pad(np.array(rows, bool), [(0, G - n) for n in np.array(rows).shape]))
-loose([[1]]); loose([[1]]); loose([[1, 1]]); loose([[1, 1], [1, 0]]); loose([[1, 1], [1, 1]], [[1, 0], [0, 0]]); loose([[1, 1], [1, 1]], [[1, 1], [1, 0]], [[0, 1], [1, 0]])
+# Loose pieces that fly. Every one is a single voxel, so everything that breaks has the same small size. They differ in their shade.
+for i in range(6):
+    m = np.zeros((G,)*3, bool); m[0, 0, 0] = True; shapes.append(m)
 LOOSE = len(shapes)
-# A whole block in eight parts, x + 2 z + 4 y. They stay in their own corner of the model and keep the look of the block outside.
-for i in range(8):
-    m = np.zeros((G,)*3, bool); a = [slice(G // 2, G) if i >> b & 1 else slice(0, G // 2) for b in (0, 2, 1)]; m[tuple(a)] = True; shapes.append(m)
+# A whole block breaks into every second one of its 64 voxels, 32 in all. They keep the look of the block on their outer sides.
+PARTS = [(x, y, z) for y in range(G) for z in range(G) for x in range(G) if (x + y + z) % 2 == 0]
+for at in PARTS:
+    m = np.zeros((G,)*3, bool); m[at] = True; shapes.append(m)
 def faces(m):
     """Exposed voxel sides, joined into as few rectangles as possible. A rectangle may run on behind other voxels, nobody sees that part."""
     out = []
@@ -134,14 +135,25 @@ def put(path, data):
     path = os.path.join(OUT, path); os.makedirs(os.path.dirname(path), exist_ok=True)
     json.dump(data, open(path, 'w'), separators=(',', ':'))
 quads = []
+def open_side(i, name):
+    """The block next to this side broke too, so the side shows the voxels inside and not a big smooth piece of the outside."""
+    if i >= CORNERS: return i < CORES
+    dirs = {'east': (0, 1), 'west': (0, 0), 'south': (1, 1), 'north': (1, 0), 'up': (2, 1), 'down': (2, 0)}
+    axis, high = dirs[name]
+    return all(keys[i] >> c & 1 for c in range(8) if (c >> axis & 1) == high)
 boxes = {}
 for i, m in enumerate(shapes):
-    f = faces(m); quads.append(len(f))
+    f = [(lo, hi, n, edge and not open_side(i, n)) for lo, hi, n, edge in faces(m)]; quads.append(len(f))
     if SOLID <= i < LOOSE:                      # move the piece to the middle of the model, so that it turns around its own middle
         size = [int(np.argwhere(m)[:, a].max()) + 1 for a in range(3)]; boxes[i] = size
         f = [([v + (G - n) / 2 for v, n in zip(lo, size)], [v + (G - n) / 2 for v, n in zip(hi, size)], n, False) for lo, hi, n, _ in f]
+    def side(n, edge, k):
+        out = {'texture': '#' + n if edge else '#in', 'tintindex': 0}
+        if SOLID <= i < LOOSE:                  # each side takes one voxel of the inner picture
+            u, v = ((i - SOLID) * 5 + k * 3) % G * q, ((i - SOLID) * 3 + k) % G * q; out['uv'] = [u, v, u + q, v + q]
+        return {n: out}
     put(f'assets/boom/models/s/{i}.json', {'gui_light': 'side', 'elements': [
-        {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': {n: {'texture': '#' + n if edge else '#in', 'tintindex': 0}}} for lo, hi, n, edge in f]})
+        {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': side(n, edge, k)} for k, (lo, hi, n, edge) in enumerate(f)]})
 print(CORNERS, 'corner cuts,', SOLID, 'cuts,', len(shapes) - SOLID, 'loose; filled', [round(float(m.mean()), 2) for m in shapes], 'quads', quads, 'mean', sum(quads) / len(quads))
 # ---- materials ----
 # The plugin darkens burnt blocks with the first colour of the item. Without one nothing changes.
@@ -200,7 +212,9 @@ def inside(name, of):
     p = p[p[..., 3] > 0][:, :3]; r = np.random.default_rng(sum(name.encode()))
     rough = np.clip(p.mean(1).std() / 128, .035, .1)
     v = 1.04 + rough * (r.standard_normal((G, G)).clip(-1.6, 1.6) * .8 + (r.random((G, G)) < .12) * -1.2)
-    img = np.kron(np.clip(p.mean(0) * v[..., None], 0, 255), np.ones((16 // G, 16 // G, 1))).astype(np.uint8)
+    # A thin dark line around each voxel, so that a big flat side still shows its small voxels.
+    line = np.ones((16 // G,)*2); line[-1] = line[:, -1] = .84; line[0, :-1] = line[1:-1, 0] = 1.05
+    img = np.clip(np.kron(p.mean(0) * v[..., None], np.ones((16 // G, 16 // G, 1))) * np.tile(line, (G, G))[..., None], 0, 255).astype(np.uint8)
     path = f'{OUT}/assets/boom/textures/block/{name}.png'; os.makedirs(os.path.dirname(path), exist_ok=True); Image.fromarray(img).save(path)
     return f'boom:block/{name}'
 for b in own:
@@ -213,7 +227,7 @@ if not os.path.exists(f'{OUT}/pack.mcmeta'): put('pack.mcmeta', {'pack': {'descr
 os.makedirs(RES, exist_ok=True)
 open(f'{RES}/materials.txt', 'w').write('\n'.join(lines) + '\n')
 with open(f'{RES}/shapes.txt', 'w') as f:
-    # Where every kind ends: shapes by corners, by kept sides, by hammer pit, loose pieces, eighths of a block. Then the key of each shape, and the size of each loose piece.
+    # Where every kind ends: shapes by corners, by kept sides, by hammer pit, loose pieces, the 32 voxels of a whole block. Then the key of each shape, and the size of each loose piece.
     f.write(f'{CORNERS} {CORES} {SOLID} {LOOSE} {len(shapes)}\n')
     for i in range(SOLID): f.write(f'{keys[i]}\n')
     for i in range(SOLID, LOOSE): f.write(' '.join(str(n / G) for n in boxes[i]) + '\n')
