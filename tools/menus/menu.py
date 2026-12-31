@@ -176,6 +176,13 @@ def world(p,name,locked):
     if locked: b=ImageEnhance.Brightness(ImageEnhance.Color(b.filter(ImageFilter.GaussianBlur(p.u))).enhance(.15)).enhance(.5)
     y,x=np.mgrid[0:h,0:w]; v=np.zeros((h,w,4)); v[...,:3]=(12,13,18); v[...,3]=np.clip(1.25-np.hypot((x/w-.5)/.42,(y/h-.52)/.62),0,1)*165+np.clip(y/h-.75,0,1)*300; b.alpha_composite(Image.fromarray(np.clip(v,0,255).astype('uint8'),'RGBA'))
     p.put(b,0,0); m=Art(p.u,w=304,h=70); m.box(0,0,304,70,(0,0,0,255)); p.im.putalpha(m.im.getchannel('A')); p.box(0,0,304,70,None,(255,255,255,90))
+def padlock(k):
+    """A small one, for a weapon that needs a higher level."""
+    im=Image.new('RGBA',(7,8)); g=['.sss.','s...s','s...s','yyyyy','yydyy','ggggg']
+    for y,r in enumerate(g):
+        for x,c in enumerate(r):
+            if c!='.': im.putpixel((x+1,y),{'s':(201,206,216,255),'y':(255,210,74,255),'g':(217,138,11,255),'d':(60,40,8,255)}[c])
+    return im.resize((round(7*k)*2,round(8*k)*2),Image.Resampling.NEAREST)
 def lock(p):
     for r in((2,0,5,1.5),(1,1,1.5,4),(6.5,1,1.5,4)): p.rect(*r,hx('c9cad0'))
     p.rect(0,4.5,9,7,YEL); p.rect(4,7,1,2.5,INK)
@@ -215,6 +222,7 @@ def play_pieces(k):
     [add('level'+'_on'*on,1,99,26,lambda p:p.box(0,0,99,26,DARK if on else BLACK,YEL if on else None)) for on in(0,1)]
     for n in range(1,6): [add(f'party_{n}'+'_on'*on,1,74,22,lambda p:people(p,n,on)) for on in(0,1)]
     add('prize',2,99,20,lambda p:(p.box(0,0,99,20),p.put(coin(k,11),5,4.5))); [add(f'go_{c}',2,99,20,lambda p:button(p,99,20,c)) for c in('green','grey','red')]
+    add('locked',2,52,11,lambda p:(p.box(0,0,52,11),p.put(padlock(k),3,2)))        # on the page of the guns
     return o
 
 def small(im):
