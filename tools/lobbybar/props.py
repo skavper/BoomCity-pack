@@ -8,6 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import boards
+import clipping
 import gennie
 import wheel
 from paint import SIDES, Atlas
@@ -162,7 +163,7 @@ def face(name):
 def put(name, elements, texture, second=None):
     more = {"1": f"boomcity:item/plaza/{second}"} if second else {}
     (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{texture}", **more, "particle": f"boomcity:item/plaza/{texture}"},
-                                                                  "elements": elements}, separators=(",", ":")) + "\n", newline="\n")
+                                                                  "elements": clipping.settle(elements)}, separators=(",", ":")) + "\n", newline="\n")
 
 
 def main():
