@@ -137,6 +137,8 @@ void main() {
         int clip = told.r / 16;
         int since = (told.r % 16) * 256 + told.g;
         int extra = told.b;
+        bool aims = !arm && (flags & 2) == 0 && (extra & 128) != 0;    // right click is held, so nothing sways or walks
+        extra = aims ? extra - 128 : extra;
         float now = GameTime * 24000.0;
         float t = mod(now - float(since), 3000.0);
         t = t > 2900.0 ? 0.0 : t / 20.0;
@@ -144,6 +146,7 @@ void main() {
         if (arm) {          // the colour is a pixel of the skin (5, 6 and 5 bits) and a shorter start time
             clip = c[3].r >> 4;
             extra = 0;
+            aims = (told.g & 32) != 0;      // the last bit of green, nobody sees that in the skin
             t = mod(now - float(told.b), 250.0);
             t = t > 240.0 ? 0.0 : t / 20.0;
         }
@@ -193,13 +196,14 @@ void main() {
             normal = r * facing;
         } else {
             // The RPG always sways a little, also during the other animations. So there is no jump between them.
-            ww_pose(sprite, ww_clip(sprite, 1), 0, mod(now, 60.0) / 20.0, p, q, s);
+            ww_pose(sprite, ww_clip(sprite, 1), 0, aims ? 0.0 : mod(now, 60.0) / 20.0, p, q, s);
             v = p + ww_turn(q, v - vec3(0.000, 10.000, 9.000));
             facing = ww_turn(q, facing);
             vec3 hand = seen - WW_DOT;
-            hand.y = max(hand.y, -0.1);     // Minecraft dips the hand at each click. Not with this one.
+            // Minecraft dips the hand at each click, far below where walking moves it. Not with this one.
+            hand.y = hand.y < -0.1 ? -0.1 * (1.0 - smoothstep(0.1, 0.2, -hand.y)) : hand.y;
             // Walking moves the hand a little. Some games, such as LabyMod, can hold everything far to the side: that is left out.
-            hand *= 1.0 - smoothstep(0.15, 0.3, length(hand));
+            hand *= aims ? 0.0 : 1.0 - smoothstep(0.15, 0.3, length(hand));
             seen = WW_HAND * v + WW_HAND_AT + hand;
             normal = transpose(mat3(ModelViewMat)) * normalize(WW_HAND * facing);
         }
@@ -210,7 +214,7 @@ void main() {
         uv = (vec2(sprite) + place) / size;
         color = vec4(1.0, 1.0, 1.0, Color.a);
         if (arm) {
-            color.rgb = vec3(told.r / 8, (told.r % 8) * 8 + told.g / 32, told.g % 32) / vec3(31.0, 63.0, 31.0);
+            color.rgb = vec3(told.r / 8, (told.r % 8) * 4 + told.g / 64, told.g % 32) / 31.0;
         }
         bright = (flags & 8) != 0;
     }
