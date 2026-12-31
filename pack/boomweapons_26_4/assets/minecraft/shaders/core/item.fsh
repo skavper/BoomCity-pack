@@ -87,13 +87,19 @@ bool pbrLight(ivec2 at, vec4 colour, out vec4 seen) {
     vec3 dx = dFdx(p), dy = dFdy(p), v = normalize(-ray), n = cross(dx, dy);
     // At the edge of a side the card also works out pixels beside it, and those may not know where they are. Then n is nothing, which gave black dots
     // along all edges. The distance that the game hands over is known there too.
-    float slopeX = dFdx(sphericalVertexDistance), slopeY = dFdy(sphericalVertexDistance), area = dot(n, n), len = length(ray);
+    float area = dot(n, n), len = length(ray);
+#ifdef OIT_ALPHA_ONLY
+    // Since 26.3 glass has passes that only ask how clear it is. They get no distance.
+    if (!(area > 0.0) || isinf(area)) n = v;
+#else
+    float slopeX = dFdx(sphericalVertexDistance), slopeY = dFdy(sphericalVertexDistance);
     if (!(area > 0.0) || isinf(area)) {
         vec3 rx = vec3(2.0 / ScreenSize.x / ProjMat[0][0], 0.0, 0.0), ry = vec3(0.0, 2.0 / ScreenSize.y / ProjMat[1][1], 0.0);
         dx = rx * far + ray * (slopeX - far * dot(ray, rx) / len) / len;
         dy = ry * far + ray * (slopeY - far * dot(ray, ry) / len) / len;
         n = cross(dx, dy);
     }
+#endif
     n = normalize(n);
     if (dot(n, v) < 0.0) n = -n;
     vec2 ux = dFdx(texCoord0) * vec2(size), uy = dFdy(texCoord0) * vec2(size);
