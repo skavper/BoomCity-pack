@@ -5,6 +5,7 @@ Gennie: 16 units are 1 block, the front is -Z. Every bone that moves is a part o
 import base64,io,json,math,os,shutil,sys
 import numpy as np
 from PIL import Image
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import pbr
 HERE=os.path.dirname(os.path.abspath(__file__)); CITY=os.path.abspath(sys.argv[1] if len(sys.argv)>1 else HERE+'/../../../boomcity')
 ROOT=HERE+'/../../pack/assets/boomhub'; FROM=CITY+'/server/hub/gennie'
 CLIPS=('idle','talk')
@@ -51,6 +52,8 @@ for name in sorted(os.listdir(FROM)) if os.path.isdir(FROM) else []:
     d=json.load(open(f'{FROM}/{name}/data.json',encoding='utf8')); short=name.removeprefix('hub_'); bones=d['bones']; n=len(bones)
     strip=(d.get('motion') or {}).get('frames',1); raw=base64.b64decode(d['texture'].split(',',1)[1]); im=Image.open(io.BytesIO(raw)); W,H=im.width,im.height//(strip if im.height%strip==0 and im.height>im.width*strip/2 else 1)
     os.makedirs(f'{ROOT}/textures/item/gennie',exist_ok=True); open(f'{ROOT}/textures/item/gennie/{short}.png','wb').write(raw)
+    wide=1
+    if pbr.fits(d['cubes']): Image.fromarray(pbr.make(np.array(im.convert('RGBA')),d['cubes'])).save(f'{ROOT}/textures/item/gennie/{short}.png',optimize=True); wide=3
     if H!=im.height: save(f'textures/item/gennie/{short}.png.mcmeta',{'animation':{'frametime':d['motion'].get('ticks',3),'height':H,'width':W}})
     clips={c['name']:c for c in d['clips'] if c['name'] in CLIPS}
     seen={c:[pose(d,k,t/20) for t in range(round(k['length']*20)+1)] for c,k in clips.items()}; rest=pose(d,None,0)
@@ -85,7 +88,7 @@ for name in sorted(os.listdir(FROM)) if os.path.isdir(FROM) else []:
         for c,h,m,faces in made:
             c=(c-mid)*s+8; h=np.maximum(h*s,.002); e={'from':[f4(v) for v in c-h],'to':[f4(v) for v in c+h],'faces':{}}
             for side,q in faces.items():
-                if q: e['faces'][side]={'uv':[f4(q[0]*16/W),f4(q[1]*16/H),f4(q[2]*16/W),f4(q[3]*16/H)],'texture':'#t'}
+                if q: e['faces'][side]={'uv':[f4(q[0]*16/W/wide),f4(q[1]*16/H),f4(q[2]*16/W/wide),f4(q[3]*16/H)],'texture':'#t'}
             x,y,z=angles(m)
             if abs(x)+abs(y)+abs(z)>.001: e['rotation']={'origin':[f4(v) for v in c],'x':f4(x),'y':f4(y),'z':f4(z)}
             el.append(e)
