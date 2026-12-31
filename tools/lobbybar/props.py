@@ -1,13 +1,12 @@
 """The big things that stand in the lobby: the podium, the lucky wheel, the crates, the golden bomb, the ball and the launch pads.
 python3 tools/lobbybar/props.py      (needs Pillow), then python3 tools/build.py
-Most models are lists of boxes, which paint.py gives their surface. The crate, the gift, the cup, the bombs, the pad and the stand of the wheel are made in Gennie (gennie.py); wheel.py and boards.py draw the wheel and the boards. 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
+Most models are lists of boxes, which paint.py gives their surface. The crate, the gift, the cup, the bombs, the pad and the stand of the wheel are made in Gennie (gennie.py); wheel.py draws the wheel. 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
 It writes {items,models/item,textures/item}/plaza/ in pack/assets/boomcity. Podium.java, Fun.java, Wheel.java and Toys.java of BoomLobby put them up."""
 import json, math, shutil, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import boards
 import gennie
 import wheel
 from paint import SIDES, Atlas
@@ -15,7 +14,7 @@ from paint import SIDES, Atlas
 A = HERE.parents[1] / "pack/assets/boomcity"
 COLORS = {"yellow": "FFC62B", "black": "2A2D36", "coal": "3B414E", "steel": "8C97A8", "white": "FFFFFF", "paper": "F4EFE2", "red": "E8382F",
           "green": "3FB55A", "leaf": "2B8A44", "gold": "F2B935", "honey": "C98A1C", "sun": "FFDF73", "silver": "C3CCD8", "chrome": "8F9BAC", "frost": "E4EAF1",
-          "bronze": "D08048", "copper": "9C5B2E", "peach": "EDB283", "marble": "DDD8CC", "carpet": "BE2B28", "wine": "8E1F20", "night": "23262F", "cyan": "46D5F2", "rope": "CB8F4C", "ember": "FF7A1E", "iron": "5A6170", "lit": "FFE08A", "unlit": "7A4A1C"}
+          "bronze": "D08048", "copper": "9C5B2E", "peach": "EDB283", "marble": "DDD8CC", "carpet": "BE2B28", "wine": "8E1F20", "night": "23262F", "cyan": "46D5F2", "rope": "CB8F4C", "ember": "FF7A1E", "iron": "5A6170", "frame": "4A4E59", "lit": "FFE08A", "unlit": "7A4A1C"}
 
 
 def rgb(h):
@@ -140,28 +139,17 @@ MODELS = {
     "pointer": [((8 - i - .5, i * 1.2, 6), (8 + i + .5, (i + 1) * 1.2, 10), "red") for i in range(6)] + [((1.6, 7.2, 5.4), (14.4, 9.4, 10.6), "gold")],
     "lamps_on": wheel.lamps(True), "lamps_off": wheel.lamps(False),
     # a post with an arm, a plate hangs on it
-    "post": [((5, 0, 5), (11, 1.2, 11), "night"), ((5.8, 1.2, 5.8), (10.2, 2.2, 10.2), "honey"), ((7, 2.2, 7), (9, 31, 9), "steel"), ((6.6, 12, 6.6), (9.4, 13.2, 9.4), "coal"), ((6.4, 24, 6.4), (9.6, 25.2, 9.6), "yellow"),
-             ((6.4, 30.6, 6.4), (9.6, 31.4, 9.6), "honey"), ((7.2, 31.4, 7.2), (8.8, 32, 8.8), "lit")],
-    **{name: boards.boxes(name)[0] for name in boards.BOARDS},
+    "post": [((5.4, 0, 5.4), (10.6, .8, 10.6), "frame"), ((7.1, .8, 7.1), (8.9, 32, 8.9), "frame")],
 }
 
 # made in Gennie: which model, which part of it, and how high its foot is there (a lid has its own foot). Fun.java has the same heights.
 MADE = {"cup": ("stats", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12),
         "bomb": ("bomb", None, 0), "ball": ("ball", None, 0), "pad": ("pad", None, 0), "stand": ("stand", None, 0)}
-DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "pointer": 2, "stage": 2, "crown": 2, "fire": 1.5, "lamps_on": 2, "lamps_off": 2, "board": 2, "board_top": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
-
-def face(name):
-    """The screen of a board. Its picture is not on the one with all the surfaces."""
-    if name not in boards.BOARDS:
-        return []
-    a, b = boards.boxes(name)[1]
-    boards.screen(name).save(A / f"textures/item/plaza/{name}.png")
-    return [{"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b], "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#1"}, "north": {"uv": [0, 0, .1, .1], "texture": "#1"}}}]
+DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "pointer": 2, "stage": 2, "crown": 2, "fire": 1.5, "lamps_on": 2, "lamps_off": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
 
 
-def put(name, elements, texture, second=None):
-    more = {"1": f"boomcity:item/plaza/{second}"} if second else {}
-    (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{texture}", **more, "particle": f"boomcity:item/plaza/{texture}"},
+def put(name, elements, texture):
+    (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{texture}", "particle": f"boomcity:item/plaza/{texture}"},
                                                                   "elements": elements}, separators=(",", ":")) + "\n", newline="\n")
 
 
@@ -179,7 +167,7 @@ def main():
     atlas.pack().save(A / "textures/item/plaza/surfaces.png")
     for name, boxes in MODELS.items():
         put(name, [{"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b], "faces": {s: {"uv": atlas.uv(keys[name, n, s]), "texture": "#0"} for s in SIDES}}
-                   for n, (a, b, _) in enumerate(boxes)] + face(name), "surfaces", name if name in boards.BOARDS else None)
+                   for n, (a, b, _) in enumerate(boxes)], "surfaces")
     for name, (made, group, foot) in MADE.items():
         texture = name.removesuffix("_lid")
         gennie.texture(made).save(A / f"textures/item/plaza/{texture}.png")
