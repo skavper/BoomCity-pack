@@ -59,7 +59,7 @@ LEVEL, FILL, HIGHER = -70000, -80000, -500
 PANEL, BAR, SHINE = (190, 22), (182, 5), 28
 SHINE_LOW, FLASH_LOW = -2000, -4000      # these two are the same place, but text.vsh has to know them
 BAR_AT = 29                      # the top of the bar is this far over the bottom, exactly like Minecraft's XP bar
-ABOVE = 26                       # and this much higher in the lobby, where our hotbar ends 43 over the bottom
+ABOVE = 22                       # and this much higher in the lobby, where our hotbar ends 41 over the bottom
 GOLDS = ["FFF0A8", "FFD95A", "FFC52E", "F0A51C", "C9790F"]
 # The building box. Tiny letters, 5 high: for the rarity tags and the ID.
 TINY = {

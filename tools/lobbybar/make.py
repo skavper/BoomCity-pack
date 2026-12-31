@@ -24,11 +24,11 @@ LINE_COLOR = (18, 15, 17, 255)
 
 # ---- BAR: in pixels of the interface. The same numbers are in Lounge.java ----
 SHARP = 4                       # real pixels in one of those
-SLOT, END, HIGH = 34, 2, 32     # one place, the round ends, and how high the bar is
-BIG = 42                        # the picture of the chosen place, which stands out on all sides
+SLOT, END, HIGH = 34, 2, 30     # one place, the round ends, and how high the bar is
+BIG = 40                        # the picture of the chosen place, which stands out on all sides
 LOW = 6                         # how far the bar is over the bottom
 LINE = 72                       # the game writes the action bar this far over the bottom
-NAME = 41                       # the letters of the name start this far over the bar. The level bar is in between, see tools/hud/hud.py
+NAME = 37                       # the letters of the name start this far over the bar. That is as high as the game allows: LINE + 1 over the bottom. The level bar is in between, see tools/hud/hud.py
 THINGS = ["play", "shop", "quests", "stats", "players", "players_off"]
 DARK, EDGE, WELL = (0, 0, 0, 150), (255, 255, 255, 38), (255, 255, 255, 20)
 GOLD, SHINE, GLOW = (255, 200, 48, 255), (255, 235, 150, 255), (70, 48, 6, 205)
@@ -50,7 +50,7 @@ def flat(name):
     im = Image.new("RGBA", (GRID + 2, GRID + 2))
     for y in range(GRID):
         for x in range(GRID):
-            here = Counter(big.crop((x * fine, y * fine, (x + 1) * fine, (y + 1) * fine)).get_flattened_data()).most_common()
+            here = Counter(big.crop((x * fine, y * fine, (x + 1) * fine, (y + 1) * fine)).getdata()).most_common()
             solid = [(c, n) for c, n in here if c[3] > 127]
             if sum(n for _, n in solid) * 2 >= fine * fine:
                 im.putpixel((x + 1, y + 1), solid[0][0][:3] + (255,))
@@ -149,6 +149,8 @@ def bar():
                           "ascent": up(LOW + HIGH + ((BIG - HIGH) // 2 if big else 0)), "chars": [chr(0xE000 + i)]})
     letters = dict(normal[-1])
     letters["ascent"] = up(LOW + HIGH + NAME)
+    # One picture that starts higher than it is high, and the game throws away the whole font: everybody sees empty boxes.
+    assert letters["ascent"] <= letters["height"], "the name is too high over the bar"
     providers.append(letters)
     (A / "font/hud/lobby.json").write_text(json.dumps({"providers": providers}, separators=(",", ":")) + "\n", newline="\n")
     return pics
