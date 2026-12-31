@@ -15,7 +15,21 @@ def shade(h, k):
     return tuple(max(0, min(255, round(int(h[i:i + 2], 16) * k))) for i in (0, 2, 4)) + (255,)
 
 
+def bricks(w, h):
+    """Rows of bricks, 8 by 4 with a line of mortar, in three even reds."""
+    im = Image.new("RGBA", (w, h), shade("8C8178", 1))
+    for y in range(h):
+        row = (h - 1 - y) // 4
+        for x in range(w):
+            at = x + row % 2 * 4
+            if (h - 1 - y) % 4 != 3 and at % 8 != 7:
+                im.putpixel((x, y), shade("A8432F", (1, .93, 1.06)[(at // 8 * 5 + row * 3) % 7 % 3] * (1.07 if (h - 1 - y) % 4 == 2 else 1)))
+    return im
+
+
 def side(colour, w, h, edge=True):
+    if colour == "brick":
+        return bricks(w, h)
     im = Image.new("RGBA", (w, h), shade(colour, 1))
     if edge and w > 4 and h > 4:
         for x in range(w):
@@ -29,8 +43,9 @@ def side(colour, w, h, edge=True):
     return im
 
 
-def model(name, parts):
-    """parts: from, to, colour, and if the sides get an edge."""
+def model(name, parts, shrink=0):
+    """parts: from, to, colour, and if the sides get an edge. shrink: for a thing larger than a model may be. It is made so many times
+    smaller, with its foot at -16, the lowest a model may go, and the plugin shows it so many times larger."""
     pics, elements = {}, []
     for a, b, colour, edge in parts:
         x, y, z = (max(1, round(q - p)) for p, q in zip(a, b))
@@ -40,19 +55,27 @@ def model(name, parts):
             faces[s] = (colour, *size, edge)
             pics.setdefault(faces[s], side(*faces[s]))
         elements.append((a, b, faces))
-    wide, places, at, row = 64, {}, [0, 0], 0
-    for k, p in sorted(pics.items(), key=lambda i: -i[1].height):
-        if at[0] + p.width > wide:
-            at, row = [0, at[1] + row], 0
-        places[k] = tuple(at)
-        at[0] += p.width
-        row = max(row, p.height)
-    high = next(n for n in (16, 32, 64, 128, 256) if n >= at[1] + row)
+    wide = 64
+    while True:
+        places, at, row = {}, [0, 0], 0
+        for k, p in sorted(pics.items(), key=lambda i: -i[1].height):
+            if at[0] + p.width > wide:
+                at, row = [0, at[1] + row], 0
+            places[k] = tuple(at)
+            at[0] += p.width
+            row = max(row, p.height)
+        if at[1] + row <= wide and all(p.width <= wide for p in pics.values()):
+            break
+        wide *= 2
+    high = next(n for n in (16, 32, 64, 128, 256, 512) if n >= at[1] + row)
     sheet = Image.new("RGBA", (wide, high))
     for k, p in pics.items():
         sheet.paste(p, places[k])
     sheet.save(A / f"textures/item/plaza/{name}.png")
     uv = lambda k: [round(v, 4) for v in (places[k][0] * 16 / wide, places[k][1] * 16 / high, (places[k][0] + k[1]) * 16 / wide, (places[k][1] + k[2]) * 16 / high)]
+    if shrink:
+        fit = lambda p: [round(v / shrink + o, 4) for v, o in zip(p, (8, -16, 8))]
+        elements = [(fit(a), fit(b), f) for a, b, f in elements]
     out = [{"from": list(a), "to": list(b), "faces": {s: {"uv": uv(k), "texture": "#0"} for s, k in f.items()}} for a, b, f in elements]
     (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{name}", "particle": f"boomcity:item/plaza/{name}"},
         "elements": clipping.settle(out)}, separators=(",", ":")) + "\n", newline="\n")
