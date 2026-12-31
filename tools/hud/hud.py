@@ -10,6 +10,7 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/s1 s2 s3        the three boxes for operators
         hud/b2 b3 b4        the box of the building that somebody attacks: box, icon, bar and its first line. The number is the line where it starts
         hud/c2 c3 c4        the last line in it, with a coin
+        hud/d2 d3 d4        the second line in it: how rare and how hard, with small squares
         hud/head            the pixels of the heads
         hud/level           the level bar at the bottom, and hud/level_high the same one above the hotbar of the lobby
         hud/sign            icons and letters for text in the world
@@ -27,7 +28,7 @@ BLACK = 122                      # how dark the boxes are, of 255
 TOP, STEP, BOX = 4, 17, 14       # the first line, the next one, and how high a box is
 ROWS, ROW, ROW_STEP = 8, 22, 24  # the party list
 FIRST, SECOND = 3, 22            # where the game puts the names of the first and the second boss bar
-BUILDING, BAR = 36, 6            # how high the box of a building is, and the bar in it
+BUILDING, STRIP = 47, 6          # how high the box of a building is, and the bar in it
 PIECES = [1, 2, 4, 8, 16, 32, 64, 128]
 
 # 13 x 13, '.' is empty. Every icon gets a dark line around it.
@@ -155,10 +156,14 @@ def main():
         save("icon_" + n, icon(g, 12))
     save("coin", icon(COIN, 7))
     for w in PIECES:                # white, the plugin gives it a colour. A little light at the top, darker at the bottom
-        im = Image.new("RGBA", (w, BAR))
+        im = Image.new("RGBA", (w, STRIP))
         for y, c in enumerate((255, 255, 232, 214, 196, 176)):
             im.paste((c, c, c, 255), (0, y, w, y + 1))
         save(f"bar{w}", im)
+    im = Image.new("RGBA", (5, 5), (255, 255, 255, 255))
+    for x in range(5):
+        im.putpixel((x, 4), (190, 190, 190, 255))
+    save("pip", im)
     pixels = Image.new("RGBA", (16 * 8, 2))
     for i in range(8):
         pixels.paste((255, 255, 255, 255), (16 * i, 0, 16 * i + 2 * (i + 1), 2))
@@ -181,8 +186,9 @@ def main():
     for r in range(2, 5):
         up = FIRST + 7 - TOP - STEP * (r - 1)
         font(f"b{r}", boxes("building", BUILDING, up) + [pic("icon_city", chr(0xE020 + list(ICONS).index("city")), 12, up - 1)]
-             + [pic(f"bar{w}", chr(0xE011 + i), BAR, up - 15) for i, w in enumerate(PIECES)] + [ascii_at(up - 4)])
-        font(f"c{r}", [pic("coin", "\ue010", 7, up - 25), ascii_at(up - 25)])
+             + [pic(f"bar{w}", chr(0xE011 + i), STRIP, up - 26) for i, w in enumerate(PIECES)] + [ascii_at(up - 4)])
+        font(f"c{r}", [pic("coin", "\ue010", 7, up - 36), ascii_at(up - 36)])
+        font(f"d{r}", [pic("pip", "\ue012", 5, up - 16), ascii_at(up - 15)])
     heads = []
     for r in range(ROWS):
         up = FIRST + 7 - TOP - ROW_STEP * r + LEFT
