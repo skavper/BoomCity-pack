@@ -141,9 +141,11 @@ for i, m in enumerate(shapes):
         size = [int(np.argwhere(m)[:, a].max()) + 1 for a in range(3)]; boxes[i] = size
         f = [([v + (G - n) / 2 for v, n in zip(lo, size)], [v + (G - n) / 2 for v, n in zip(hi, size)], n, False) for lo, hi, n, _ in f]
     put(f'assets/boom/models/s/{i}.json', {'gui_light': 'side', 'elements': [
-        {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': {n: {'texture': '#' + n} if edge else {'texture': '#in'}}} for lo, hi, n, edge in f]})
+        {'from': [v*q for v in lo], 'to': [v*q for v in hi], 'faces': {n: {'texture': '#' + n if edge else '#in', 'tintindex': 0}}} for lo, hi, n, edge in f]})
 print(CORNERS, 'corner cuts,', SOLID, 'cuts,', len(shapes) - SOLID, 'loose; filled', [round(float(m.mean()), 2) for m in shapes], 'quads', quads, 'mean', sum(quads) / len(quads))
 # ---- materials ----
+# The plugin darkens burnt blocks with the first colour of the item. Without one nothing changes.
+TINT = [{'type': 'custom_model_data', 'index': 0, 'default': -1}]
 def model(n): return json.load(open(f"{A}/models/{n.replace('minecraft:', '')}.json"))
 def textures(name):
     d = json.load(open(f'{A}/blockstates/{name}.json')).get('variants')
@@ -205,8 +207,8 @@ for b in own:
     t = dict(tex[b]); t['in'] = t['down'] if tex[b]['down'] != tex[b]['up'] or b.endswith('_log') or b.endswith('_stem') else t['north']; t['in'] = inside(b, t['in']); t['particle'] = t['north']
     for i in range(len(shapes)): put(f'assets/boom/models/{b}/{i}.json', {'parent': f'boom:s/{i}', 'textures': t})
     put(f'assets/boom/items/{b}.json', {'model': {'type': 'range_dispatch', 'property': 'custom_model_data', 'index': 0,
-        'entries': [{'threshold': i, 'model': {'type': 'model', 'model': f'boom:{b}/{i}'}} for i in range(len(shapes))],
-        'fallback': {'type': 'model', 'model': f'boom:{b}/0'}}})
+        'entries': [{'threshold': i, 'model': {'type': 'model', 'model': f'boom:{b}/{i}', 'tints': TINT}} for i in range(len(shapes))],
+        'fallback': {'type': 'model', 'model': f'boom:{b}/0', 'tints': TINT}}})
 if not os.path.exists(f'{OUT}/pack.mcmeta'): put('pack.mcmeta', {'pack': {'description': 'BoomCity voxels', 'min_format': 75, 'max_format': 999}})
 os.makedirs(RES, exist_ok=True)
 open(f'{RES}/materials.txt', 'w').write('\n'.join(lines) + '\n')
