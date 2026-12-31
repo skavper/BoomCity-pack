@@ -164,6 +164,8 @@ void main() {
             facing = ww_turn(q, facing);
             vec3 hand = seen - WW_DOT;
             hand.y = max(hand.y, -0.1);     // Minecraft dips the hand at each click. Not with this one.
+            // Walking moves the hand a little. Some games, such as LabyMod, can hold everything far to the side: that is left out.
+            hand *= 1.0 - smoothstep(0.15, 0.3, length(hand));
             seen = WW_HAND * v + WW_HAND_AT + hand;
             normal = transpose(mat3(ModelViewMat)) * normalize(WW_HAND * facing);
         }
