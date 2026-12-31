@@ -1,1 +1,1 @@
-{"model": {"type": "minecraft:model", "model": "boomcity:item/lobby/shop"}}
+{"model": {"type": "minecraft:select", "property": "minecraft:display_context", "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "boomcity:item/lobby/shop"}}], "fallback": {"type": "minecraft:empty"}}}
