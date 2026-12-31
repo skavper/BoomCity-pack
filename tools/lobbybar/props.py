@@ -145,7 +145,7 @@ MODELS = {
 }
 
 # made in Gennie: which model, which part of it, and how high its foot is there (a lid has its own foot). Fun.java has the same heights.
-MADE = {"cup": ("stats", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12),
+MADE = {"cup": ("trophy", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12),
         "bomb": ("bomb", None, 0), "ball": ("ball", None, 0), "pad": ("pad", None, 0), "stand": ("stand", None, 0)}
 DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "pointer": 2, "stage": 2, "crown": 2, "fire": 1.5, "lamps_on": 2, "lamps_off": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
 
