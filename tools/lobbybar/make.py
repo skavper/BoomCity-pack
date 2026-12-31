@@ -1,40 +1,65 @@
-"""The things of the lobby (play, shop, quests, stats, players) as 3D models, and the hotbar that shows them.
+"""The things of the lobby (play, shop, quests, stats, players) as flat pictures, and the hotbar that shows them.
 python3 tools/lobbybar/make.py      (needs Pillow and numpy), then python3 tools/build.py
-The models are made in Gennie, see gennie.py. The pictures in the hotbar are taken from the same models, so both always look the same.
+They are made in Gennie, see gennie.py. A picture is the front of such a model with GRID pixels on a side and a dark line around it. The
+hotbar and the bag show it. In the hand there is nothing, for everybody: the big gold place in the bar shows what is chosen.
 
 It writes {items,models/item,textures/item}/lobby/ and font/hud/lobby.json in pack/assets/boomcity. Lounge.java of BoomLobby puts the
 bar together, with the numbers under BAR. Change both together. The bar is text in the action bar. The pictures of it are only in the
 folders for the games where our shader hides the normal hotbar. Other games get empty pictures, and keep their own hotbar."""
-import json, shutil, sys
+import json, shutil, sys, tempfile
+from collections import Counter
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "menus")]
 from models import render
-import clipping
 import gennie
 
 PACK = HERE.parents[1] / "pack"
 A = PACK / "assets/boomcity"
 
-DISPLAY = {"gui": {"rotation": [22, -28, 0], "translation": [0, 0, 0], "scale": [.95, .95, .95]},
-           "firstperson_righthand": {"rotation": [4, -24, 0], "translation": [1.4, 3.4, 0], "scale": [.2, .2, .2]},
-           "firstperson_lefthand": {"rotation": [4, -24, 0], "translation": [1.4, 3.4, 0], "scale": [.2, .2, .2]},
-           "thirdperson_righthand": {"rotation": [70, 0, 0], "translation": [0, 2.5, 1.5], "scale": [.4, .4, .4]},
-           "thirdperson_lefthand": {"rotation": [70, 0, 0], "translation": [0, 2.5, 1.5], "scale": [.4, .4, .4]},
-           "ground": {"translation": [0, 3, 0], "scale": [.5, .5, .5]}, "fixed": {"rotation": [0, 180, 0], "scale": [.8, .8, .8]}}
+GRID = 32                       # pixels of a picture, without the line around it
+LINE_COLOR = (18, 15, 17, 255)
 
 # ---- BAR: in pixels of the interface. The same numbers are in Lounge.java ----
 SHARP = 4                       # real pixels in one of those
-SLOT, END, HIGH = 26, 2, 26     # one place, the round ends, and how high the bar is
-BIG = 32                        # the picture of the chosen place, which stands out on all sides
-LOW = 3                         # how far the bar is over the bottom
+SLOT, END, HIGH = 34, 2, 32     # one place, the round ends, and how high the bar is
+BIG = 42                        # the picture of the chosen place, which stands out on all sides
+LOW = 6                         # how far the bar is over the bottom
 LINE = 72                       # the game writes the action bar this far over the bottom
-NAME = 39                       # the letters of the name start this far over the bar. The level bar is in between, see tools/hud/hud.py
+NAME = 41                       # the letters of the name start this far over the bar. The level bar is in between, see tools/hud/hud.py
 THINGS = ["play", "shop", "quests", "stats", "players", "players_off"]
 DARK, EDGE, WELL = (0, 0, 0, 150), (255, 255, 255, 38), (255, 255, 255, 20)
 GOLD, SHINE, GLOW = (255, 200, 48, 255), (255, 235, 150, 255), (70, 48, 6, 205)
+
+
+def flat(name):
+    """The front of a model as pixels. The colour of a pixel is the one that most of its place has, so nothing gets blurry."""
+    grey, made = name.endswith("_off"), name.removesuffix("_off")
+    fine = 8
+    pic = gennie.texture(made)
+    model = {"textures": {"0": "boomcity:item/flat"}, "elements": gennie.boxes(made)}
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t) / "boomcity"
+        for k in ("models/item", "textures/item"):
+            (d / k).mkdir(parents=True)
+        (gennie.grey(pic) if grey else pic).save(d / "textures/item/flat.png")
+        (d / "models/item/flat.json").write_text(json.dumps(model))
+        big = render(t, "boomcity:item/flat", GRID * fine, rotation=[0, 0, 0], fill=1).convert("RGBA")
+    im = Image.new("RGBA", (GRID + 2, GRID + 2))
+    for y in range(GRID):
+        for x in range(GRID):
+            here = Counter(big.crop((x * fine, y * fine, (x + 1) * fine, (y + 1) * fine)).get_flattened_data()).most_common()
+            solid = [(c, n) for c, n in here if c[3] > 127]
+            if sum(n for _, n in solid) * 2 >= fine * fine:
+                im.putpixel((x + 1, y + 1), solid[0][0][:3] + (255,))
+    line = im.copy()
+    for y in range(im.height):
+        for x in range(im.width):
+            if not im.getpixel((x, y))[3] and any(0 <= x + a < im.width and 0 <= y + b < im.height and im.getpixel((x + a, y + b))[3] for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                line.putpixel((x, y), LINE_COLOR)
+    return line
 
 
 def models():
@@ -42,38 +67,20 @@ def models():
         shutil.rmtree(A / k / "lobby", ignore_errors=True)
         (A / k / "lobby").mkdir(parents=True)
     for name in THINGS:
-        made = name.removesuffix("_off")        # the same model, without colours while the others are hidden
-        pic = gennie.texture(made)
-        (gennie.grey(pic) if made != name else pic).save(A / f"textures/item/lobby/{name}.png")
-        (A / f"models/item/lobby/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/lobby/{name}", "particle": f"boomcity:item/lobby/{name}"},
-            "elements": clipping.settle(gennie.rounded(gennie.boxes(made))), "display": DISPLAY}, separators=(",", ":")) + "\n", newline="\n")
-        (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}) + "\n", newline="\n")
+        flat(name).save(A / f"textures/item/lobby/{name}.png")
+        (A / f"models/item/lobby/{name}.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"boomcity:item/lobby/{name}"}}) + "\n", newline="\n")
+        (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:select", "property": "minecraft:display_context",
+            "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}], "fallback": {"type": "minecraft:empty"}}}) + "\n", newline="\n")
 
 
-def icon(name, size):
-    pic = render(str(PACK / "assets"), f"boomcity:item/lobby/{name}", size * SHARP, fill=1)
-    shade = Image.new("RGBA", pic.size, (0, 0, 0, 0))
-    shade.putalpha(pic.getchannel("A").point(lambda v: v * 110 // 255))
-    return pic, shade
+def put(im, name, sharp):
+    """sharp = real pixels in one pixel of the picture."""
+    pic = flat(name)
+    pic = pic.resize((pic.width * sharp, pic.height * sharp), Image.Resampling.NEAREST)
+    im.alpha_composite(pic, ((im.width - pic.width) // 2, (im.height - pic.height) // 2))
 
 
-def put(im, name, size):
-    pic, shade = icon(name, size)
-    at = (im.width - pic.width) // 2, (im.height - pic.height) // 2
-    im.alpha_composite(shade, (at[0], at[1] + SHARP))
-    im.alpha_composite(pic, at)
-
-
-def digit(im, n, x, y, color):
-    rows = {1: [".#", "##", ".#", ".#", ".#"], 2: ["##.", "..#", ".#.", "#..", "###"], 3: ["##.", "..#", ".#.", "..#", "##."], 4: ["#.#", "#.#", "###", "..#", "..#"], 5: ["###", "#..", "##.", "..#", "##."]}[n]
-    d = ImageDraw.Draw(im)
-    for r, row in enumerate(rows):
-        for c, v in enumerate(row):
-            if v == "#":
-                d.rectangle([(x + c) * SHARP, (y + r) * SHARP, (x + c + 1) * SHARP - 1, (y + r + 1) * SHARP - 1], fill=color)
-
-
-def slot(name, n):
+def slot(name):
     """A place of the bar. The well has a thin edge."""
     s = SHARP
     im = Image.new("RGBA", (SLOT * s, HIGH * s), DARK)
@@ -82,12 +89,11 @@ def slot(name, n):
     ImageDraw.Draw(well).rounded_rectangle([s, 2 * s, (SLOT - 1) * s - 1, (HIGH - 2) * s - 1], 2 * s, fill=WELL, outline=EDGE, width=s // 2)
     im.alpha_composite(well)
     if name:
-        put(im, name, 18)
-        digit(im, n, 4, 4, (255, 255, 255, 150))
+        put(im, name, 3)
     return im
 
 
-def chosen(name, n):
+def chosen(name):
     s, e = SHARP, BIG * SHARP - 1
     im = Image.new("RGBA", (BIG * s, BIG * s))
     d = ImageDraw.Draw(im)
@@ -98,8 +104,7 @@ def chosen(name, n):
     d.rounded_rectangle([3 * s, 3 * s, e - 3 * s, e - 3 * s], 2 * s, fill=(0, 0, 0, 0))
     d.rounded_rectangle([3 * s, 3 * s, e - 3 * s, e - 3 * s], 2 * s, fill=GLOW)
     if name:
-        put(im, name, 24)
-        digit(im, n, 5, 5, SHINE)
+        put(im, name, 4)
     return im
 
 
@@ -113,9 +118,9 @@ def end(left):
 
 
 def bar():
-    pics = {"left": end(True), "right": end(False), "empty": slot(None, 0), "big_empty": chosen(None, 0)}
-    for i, t in enumerate(THINGS):
-        pics[t], pics["big_" + t] = slot(t, min(i, 4) + 1), chosen(t, min(i, 4) + 1)
+    pics = {"left": end(True), "right": end(False), "empty": slot(None), "big_empty": chosen(None)}
+    for t in THINGS:
+        pics[t], pics["big_" + t] = slot(t), chosen(t)
     mcmeta = json.loads((PACK / "pack.mcmeta").read_text())
     for e in mcmeta["overlays"]["entries"]:
         if e["directory"].startswith("boomlobby_"):
@@ -162,5 +167,5 @@ if __name__ == "__main__":
             names = THINGS[:4] + ["players_off" if row == 2 else "players"]
             for i, n in enumerate(names):
                 im.alpha_composite(pics[n], ((20 + END + i * SLOT) * s, y))
-            im.alpha_composite(pics["big_" + names[held]], ((20 + END + held * SLOT - 3) * s, y - 3 * s))
+            im.alpha_composite(pics["big_" + names[held]], ((20 + END + held * SLOT - (BIG - SLOT) // 2) * s, y - (BIG - HIGH) // 2 * s))
         im.save(sys.argv[1])
