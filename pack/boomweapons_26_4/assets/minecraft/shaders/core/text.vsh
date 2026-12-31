@@ -185,7 +185,7 @@ void levelBar(int what, inout vec3 pos, inout vec2 uv, inout vec4 color) {
 
 // ===== CITY MAP: the minimap and the big map. CityMap.java of BoomVoxels sends them, tools/map in BoomCity-pack makes the font =====
 // Every piece is one letter: a side of a box, a piece of ground, a dot. The letter says what it is, by how much too low it stands (SMOOTH_LOW * side):
-//   10 + piece = the minimap.   100 + zoom * 32 + quarter * 8 + piece = the big map
+//   10 + piece = the minimap.   100 + size of the page * 96 + zoom * 32 + quarter * 8 + piece = the big map
 // The colour of the text is where it is, in squares of 4 blocks: red = x, green = z, blue = (wide - 1) * 16 + (deep - 1).
 // Spaces before the letter move it 8 pixels to the left for every 1 of: height / 2 + colour * 64 + (rarity + 5 * state) * 4096 + size of the city * 131072.
 // This knows where the player is in every frame, so nothing has to be sent while they walk.
@@ -267,11 +267,10 @@ void cityMap(int side, inout vec3 pos, inout vec2 uv, inout vec4 color) {
     }
     // ----- the big map -----
     side -= 100;
+    float page = side < 96 ? 1.0 : side < 192 ? 1.5 : side < 288 ? 2.0 : 2.4, cells = MAP_CELLS[size];
+    side %= 96;
     int zoom = side / 32, turned = side / 8 % 4, piece = side % 8;
     vec2 middle = vec2(floor(window.x * 0.5 + 0.01), pos.y - corner.y);
-    int fits = 0;
-    for (int i = 0; i < 3; i++) if (all(greaterThanEqual(window + 0.01, SIZES[i]))) fits = i + 1;
-    float page = fits == 0 ? 1.0 : fits == 1 ? 1.5 : fits == 2 ? 2.0 : 2.4, cells = MAP_CELLS[size];
     if (piece == 0) { a = vec2(0.0, float(c.r)); b = vec2(cells, float(c.g)); }
     // The city turns by quarters, so the server can send everything in the order in which it has to be drawn.
     vec2 m = turned == 0 ? a : turned == 1 ? vec2(a.y, cells - b.x) : turned == 2 ? cells - b : vec2(cells - b.y, a.x);
