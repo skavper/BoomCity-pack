@@ -1,0 +1,1 @@
+{"variants":{"lit=true,powered=false":{"model":"boomheist:block/lamp"},"lit=true,powered=true":{"model":"boomheist:block/lamp"},"lit=false,powered=false":{"model":"boomheist:block/lamp"},"lit=false,powered=true":{"model":"boomheist:block/lamp"}}}

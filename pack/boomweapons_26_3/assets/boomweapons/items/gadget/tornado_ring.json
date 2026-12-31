@@ -1,0 +1,1 @@
+{"model":{"type":"minecraft:select","property":"minecraft:display_context","cases":[{"when":"gui","model":{"type":"minecraft:empty"}}],"fallback":{"type":"minecraft:model","model":"boomweapons:item/gadget/tornado_ring"}}}

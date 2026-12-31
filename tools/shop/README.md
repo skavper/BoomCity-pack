@@ -8,6 +8,6 @@
   after a change here. Its kinds are 40 to 50.
 - After all of it: `python3 tools/build.py`.
 
-A new weapon: add it to `THINGS` in `gear.py` and to `GUNS`, `BOMBS` or `HAMMERS` in `make.py`, in the order of `Arm.java`. There is room for 15 guns, 2 bombs and 4 hammers.
+A new weapon: add it to `THINGS` in `gear.py` and to `GUNS`, `BOMBS`, `GADGETS` or `HAMMERS` in `make.py`, in the order of `Arm.java`. There is room for 15 guns, 2 bombs, 10 gadgets and 4 hammers.
 How big a window has to be for a size stands in `SIZES` in `make.py` and in `SHOP_SIZES` in `text.vsh` (`weapons/tools` in BoomCity makes that one). Keep them the same.
 Games that skip our shaders (Iris with shaders on) get the older pages from `tools/menus`.

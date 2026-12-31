@@ -17,8 +17,9 @@ HERE=os.path.dirname(os.path.abspath(__file__)); A=f'{HERE}/../../pack/assets'
 sys.path.insert(0,f'{HERE}/../menus'); from models import rot,load,tex
 # The id in Arm.java, and the model that people hold.
 THINGS={'basic_hammer':'boomcity:item/basic_hammer','hammer':'boomcity:item/sledgehammer','wrecker':'boomcity:item/wrecker','mega_hammer':'boomcity:item/mega_hammer','rocket':'boomweapons:item/rpg/full','missile':'boomweapons:item/rpg/full',
- **{n:f'boomweapons:item/{n}/full' for n in('starter','grenade','drum','mortar','quad','guided','cluster','inferno','drill','swarm','titan','rail')},'dynamite':'boomweapons:item/dynamite','big_bomb':'boomweapons:item/big_bomb','jet':'warjet:item/jet/far'}
+ **{n:f'boomweapons:item/{n}/full' for n in('starter','grenade','drum','mortar','quad','guided','cluster','inferno','drill','swarm','titan','rail')},'dynamite':'boomweapons:item/dynamite','big_bomb':'boomweapons:item/big_bomb',**{n:f'boomweapons:item/gadget/{n}' for n in('c4','quake','cryo','storm','ball','tornado','airstrike','laser','blackhole','meteor')},'jet':'warjet:item/jet/far'}
 CELLS=132                                  # along the longest side
+LESS={'meteor':100}                         # for things with so many details that they do not fit in one picture
 SIDES={'west':(0,-1),'east':(0,1),'down':(1,-1),'up':(1,1),'north':(2,-1),'south':(2,1)}
 def cells(name,most=CELLS):
     """Gives which colour every cell has (x, y, z, 4), alpha 0 for air."""
@@ -110,4 +111,4 @@ if __name__=='__main__':
     os.makedirs(f'{HERE}/gear',exist_ok=True)
     for n in sys.argv[1:] or [*THINGS,*OWN]:
         if THINGS.get(n)==THINGS['rocket'] and n!='rocket': continue          # the same model, make.py takes the picture of rocket
-        print(n); pack(OWN[n]() if n in OWN else cells(THINGS[n]),TILT.get(n,0)).save(f'{HERE}/gear/{n}.png',optimize=True)
+        print(n); pack(OWN[n]() if n in OWN else cells(THINGS[n],LESS.get(n,CELLS)),TILT.get(n,0)).save(f'{HERE}/gear/{n}.png',optimize=True)

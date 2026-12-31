@@ -1,0 +1,1 @@
+{"variants":{"waterlogged=false":[{"model":"boomheist:block/gold"},{"model":"boomheist:block/gold","y":90},{"model":"boomheist:block/gold","y":180},{"model":"boomheist:block/gold","y":270}],"waterlogged=true":[{"model":"boomheist:block/gold"},{"model":"boomheist:block/gold","y":90},{"model":"boomheist:block/gold","y":180},{"model":"boomheist:block/gold","y":270}]}}

@@ -292,7 +292,7 @@ bool logDraw(vec2 q, ivec3 what, ivec3 wide, int green, int clicked, float s, fl
 // The green of the colour means something else for every kind, see below and ShopPage.java. clicked: 0 a tab, 1 a weapon, 2 bought, 3 equipped, 4 to 6 an upgrade,
 // 7 the first click on Buy, 8 not possible, 9 a part of a page, 10 a paid quest, 14 nothing, 15 it opens. Next to the secret pixel, fourth from the right: how big it is -----
 const vec2 SHOP = vec2(400.0, 179.0);
-vec3 shopTint(int i) { return i == 0 ? vec3(1., .475, .102) : i == 1 ? vec3(.918, .231, .306) : i == 2 ? vec3(1., .769, .169) : i == 3 ? vec3(.306, .608, 1.) : vec3(.424, .765, .286); }
+vec3 shopTint(int i) { return i == 0 ? vec3(1., .475, .102) : i == 1 ? vec3(.918, .231, .306) : i == 2 ? vec3(.69, .42, 1.) : i == 3 ? vec3(1., .769, .169) : i == 4 ? vec3(.306, .608, 1.) : vec3(.424, .765, .286); }
 float shopHash(float n) { return fract(sin(n * 12.9898) * 43758.547); }
 bool shopStripe(float along) { return mod(along, 10.0) < 5.0; }                    // yellow and black, as around the building sites of the city
 const vec3 SHOP_YELLOW = vec3(1.0, 0.76, 0.16), SHOP_BLACK = vec3(0.09, 0.09, 0.10);
@@ -435,8 +435,8 @@ Pose shopPose(float turn, float lift) {
 }
 // ----- The city behind the big weapon: a sky in the colour of the page, and two rows of houses, some of them broken -----
 vec3 shopCity(vec2 at, vec2 size, int i, float t) {
-    vec3 low = i == 0 ? menuHex(0xFFB35C) : i == 1 ? menuHex(0xF2705A) : i == 2 ? menuHex(0xFFD27A) : i == 3 ? menuHex(0x9ED4FF) : menuHex(0xA8E08A);
-    vec3 top = i == 0 ? menuHex(0x7A3F6E) : i == 1 ? menuHex(0x4A2150) : i == 2 ? menuHex(0xB8663A) : i == 3 ? menuHex(0x2E62B8) : menuHex(0x2D7C74);
+    vec3 low = i == 0 ? menuHex(0xFFB35C) : i == 1 ? menuHex(0xF2705A) : i == 2 ? menuHex(0xD9A8FF) : i == 3 ? menuHex(0xFFD27A) : i == 4 ? menuHex(0x9ED4FF) : menuHex(0xA8E08A);
+    vec3 top = i == 0 ? menuHex(0x7A3F6E) : i == 1 ? menuHex(0x4A2150) : i == 2 ? menuHex(0x33246E) : i == 3 ? menuHex(0xB8663A) : i == 4 ? menuHex(0x2E62B8) : menuHex(0x2D7C74);
     float ground = size.y - 13.0;
     vec3 c = mix(top, low, floor(clamp(at.y / ground, 0.0, 1.0) * 12.0) / 12.0);
     vec2 p = floor(at);
@@ -465,7 +465,7 @@ bool shopSpark(vec2 p, vec2 from, float s, out vec3 c) { // bits that fly after 
     }
     return false;
 }
-const vec2 SHOP_CARD[3] = vec2[3](vec2(39.0, 41.0), vec2(100.0, 62.0), vec2(203.0, 62.0));
+const vec2 SHOP_CARD[4] = vec2[4](vec2(39.0, 41.0), vec2(100.0, 62.0), vec2(203.0, 62.0), vec2(39.0, 62.0));
 const vec2 SHOP_STAGE[3] = vec2[3](vec2(178.0, 64.0), vec2(281.0, 62.0), vec2(281.0, 127.0));
 
 bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int green, int clicked, float s, float t, out vec4 color) {
@@ -475,9 +475,9 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
     ivec3 much = menuData(65532).rgb;
     vec2 size = vec2(float(much.r + 256 * much.g), float(much.b));
     int i = what.g, ink;
-    if (what.r == 40) { // the page and its frame. q 12, 12 is the corner of the page. green: tab + 5 * tab before + 25 with money
-        int now = green % 5, old = (green / 5) % 5;
-        bool money = green >= 25;
+    if (what.r == 40) { // the page and its frame. q 12, 12 is the corner of the page. green: tab + 6 * tab before + 36 with money
+        int now = green % 6, old = (green / 6) % 6;
+        bool money = green >= 36;
         vec3 tint = mix(shopTint(old), shopTint(now), old == now ? 1.0 : smoothstep(0.0, 0.4, s));
         vec2 p = floor(q - 12.0) + 0.5, half1 = SHOP * 0.5, r = abs(p - half1) - half1;
         float d = max(r.x, r.y), round1 = 2.0 * (SHOP.x + SHOP.y), along = r.y > r.x ? (p.y < half1.y ? p.x : 2.0 * SHOP.x + SHOP.y - p.x) : (p.x > half1.x ? SHOP.x + p.y : round1 - p.y);
@@ -512,9 +512,9 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         vec2 p = q - vec2(1.0, 3.0 - floor(m * 2.0 + 0.5));
         bool lit = m > 0.5;
         color = menuButton(p, size, menuHex(lit ? 0xD0D1D4 : 0x48494A), menuHex(lit ? 0xECEDEE : 0x6D6D6E), menuHex(lit ? 0x58585A : 0x313233), on && clicked == 0 ? floor(menuPress(s, true) * 3.0 + 0.5) : 0.0);
-        float z = menuSnap(1.5), room1 = size.x - 27.0;
-        if (36.0 * z > room1) z = max(1.0, z * menuPixels - 1.0) / menuPixels;
-        float from = (i == 2 ? 20.0 : 24.0) + (room1 - float(wide.b) * z) * 0.5;
+        float z = menuSnap(1.334);                       // make.py makes the tabs as wide as this needs
+        if (z > 1.34) z = max(1.0, z * menuPixels - 1.0) / menuPixels;
+        float from = size.x - 3.7 - float(wide.b) * (1.334 + z) * 0.5;
         ink = menuText(p, vec2(from, 6.0), z, ivec2(0), ivec2(wide.b, 5));
         if (ink == 1) color.rgb = lit ? LINE : vec3(1.0);
         else if (ink == 2 && !lit) color.rgb = vec3(0.12);
@@ -528,7 +528,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
     if (what.r == 43) { // the city behind something big. green: which colour. q 1, 1 is its corner
         vec2 p = q - 1.0;
         if (!menuIn(p, vec2(0.0), size)) return true;
-        color = vec4(menuIn(p, vec2(1.0), size - 2.0) ? shopCity(p, size, green % 5, t) : LINE, 1.0);
+        color = vec4(menuIn(p, vec2(1.0), size - 2.0) ? shopCity(p, size, green % 6, t) : LINE, 1.0);
         return true;
     }
     if (what.r == 44) { // an upgrade. green: level + 6 * most + 36 * button: 0 none, 1 it can be bought, 2 too expensive, 3 not here. q 1, 1 is its corner
@@ -662,12 +662,12 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         if (!menuIn(p, vec2(0.0), size)) { color = vec4(mark, m); return true; }
         color = menuButton(p, size, menuHex(0x48494A), menuHex(0x6D6D6E), menuHex(0x313233), 0.0);
         if (m > 0.5) color = menuButton(p, size, menuHex(0xD0D1D4), menuHex(0xECEDEE), menuHex(0x58585A), 0.0);
-        vec2 w = floor(p - 3.0), in1 = vec2(size.x - 6.0, size.y - (wide.b == 0 ? 17.0 : 19.0));
+        vec2 w = floor(p - 3.0), in1 = vec2(size.x - 6.0, size.y - (wide.b == 0 ? 17.0 : wide.b == 3 ? 25.0 : 19.0));
         if (menuIn(p - 3.0, vec2(0.0), in1)) {
             vec3 hi = state == 3 ? menuHex(0x2B2C2F) : state == 2 ? menuHex(0x6BBF4B) : state == 1 ? menuHex(0x5E7F96) : menuHex(0x6E7480), lo = state == 3 ? menuHex(0x1D1E20) : state == 2 ? menuHex(0x2F6A22) : state == 1 ? menuHex(0x2E4454) : menuHex(0x383C45);
             color.rgb = mix(hi, lo, floor(w.y / in1.y * 6.0) / 6.0);
             if (w.y < 1.0 || w.x < 1.0) color.rgb *= 0.6;
-            float zoom = min((in1.x * 0.5 - 1.0) / reach.x, (in1.y * 0.5 - 1.0) / (reach.y + reach.x * 0.22)) * (wide.b == 0 ? 1.0 : wide.b == 1 ? 1.12 : 0.92) * max(come, 0.0);
+            float zoom = min((in1.x * 0.5 - 1.0) / reach.x, (in1.y * 0.5 - 1.0) / (reach.y + reach.x * 0.22)) * (wide.b == 0 || wide.b == 3 ? 1.0 : wide.b == 1 ? 1.12 : 0.92) * max(come, 0.0);
             // The one that is chosen turns all the way round, the others only a bit from side to side.
             float turn = m > 0.5 ? 0.9 + 1.5707963 + t * 1.2566371 : 0.9 + 1.5707963 + 0.35 * sin(t * 0.6283185 * 2.0 + float(i) * 0.7);
             vec2 a = (p - 3.0 - in1 * vec2(0.5, 0.5)) * vec2(1.0, -1.0) / max(zoom, 0.01);
@@ -676,7 +676,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
             color.rgb = mix(color.rgb, thing.rgb, thing.a);
         }
         if (state == 3) { // a lock before the level
-            vec2 o = floor(p - (wide.b == 0 ? vec2(4.0, 28.0) : vec2(6.0)));
+            vec2 o = floor(p - (size.x < 50.0 ? vec2(4.0, size.y - 13.0) : vec2(6.0)));
             if (menuIn(o, vec2(0.0), vec2(7.0, 8.0))) {
                 bool bow = o.y < 4.0 && o.x >= 1.0 && o.x < 6.0 && (o.y < 1.0 ? o.x >= 2.0 && o.x < 5.0 : o.x == 1.0 || o.x == 5.0);
                 if (o.y >= 4.0 || (o.y == 3.0 && (o.x == 1.0 || o.x == 5.0))) color.rgb = o.x == 3.0 && o.y >= 5.0 && o.y < 7.0 ? menuHex(0x7A4A08) : SHOP_YELLOW;
@@ -703,7 +703,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         float turn = t * 0.6283185, pit = shape == 1 ? 0.20 : 0.27;
         turn += 0.35 * sin(2.0 * turn) + 0.4 + more;
         vec2 a = (p - mid) * vec2(1.0, -1.0) / zoom;
-        vec4 thing = shopThing(a, px * unit / zoom, shopPose(turn, lift), pit, -reach.y - 5.0, max(reach.x * 1.02, 58.0), shopTint(shape == 0 ? what.b : 4), true);
+        vec4 thing = shopThing(a, px * unit / zoom, shopPose(turn, lift), pit, -reach.y - 5.0, max(reach.x * 1.02, 58.0), shopTint(shape == 0 ? what.b : 5), true);
         if (locked) thing.rgb = mix(vec3(dot(thing.rgb, vec3(0.3, 0.6, 0.1))), thing.rgb, 0.25) * 0.55;
         color = thing;
         vec3 bit;
@@ -720,6 +720,83 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
     return true;
 }
 // ----- end of SHOP -----
+// ===== CITY MAP: the pieces of the minimap and the big map, see tools/map. text.vsh puts them in their place and says here with an alpha of 2 and more what each is:
+// red = the colour, green = how much light, blue = which windows have light, alpha = 2 + kind =====
+float mapHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+bool mapDraw(out vec4 color) {
+    color = vec4(0.0);
+    if (vertexColor.a < 1.5) return false;
+    int all = int(floor(vertexColor.r + 0.5)), kind = int(floor(vertexColor.a - 1.5));
+    float light = vertexColor.g;
+    if (kind >= 32) { // the big map: only inside of its window
+        float middle = float(kind / 32), wide = floor(light);
+        kind = kind % 32;
+        light = fract(light);
+        if (kind != 9 && (abs(gl_FragCoord.x - ScreenSize.x * 0.5) > wide || abs(gl_FragCoord.y - middle) > wide * 77.0 / 152.0)) discard;
+    }
+    else if (light >= 1.0) { // the minimap: 80 x 80
+        vec2 at = vec2(gl_FragCoord.x - ScreenSize.x, ScreenSize.y - gl_FragCoord.y) / floor(light) + vec2(44.0, -44.0);
+        light = fract(light);
+        if ((kind == 7 || kind == 14) && max(abs(at.x), abs(at.y)) > 40.0) discard;
+    }
+    vec3 c = vec3(float(all >> 12), float((all >> 6) & 63), float(all & 63)) / 63.0;
+    vec2 q = texCoord0, step1 = max(fwidth(q), vec2(1e-5));
+    float seed = vertexColor.b;
+    color = vec4(c * light, 1.0);
+    if (kind == 1) { // a wall. q in blocks
+        vec2 w = q / vec2(3.0, 4.0), f = fract(w), cell = floor(w);
+        float there = f.x > 0.22 && f.x < 0.78 && f.y > 0.28 && f.y < 0.78 && q.y > 2.0 ? 1.0 : 0.0;
+        float far = clamp(1.6 - max(step1.x / 3.0, step1.y / 4.0) * 3.0, 0.0, 1.0);    // too small to see: one even colour
+        vec3 glass = mapHash(cell + seed * 91.0) > 0.86 ? vec3(0.90, 0.77, 0.50) : color.rgb * 0.45, even = color.rgb * 0.86;
+        color.rgb = mix(even, mix(color.rgb, glass, there), far);
+        color.rgb *= mix(0.62, 1.0, clamp(q.y / 26.0, 0.0, 1.0));
+    } else if (kind == 2) { // a roof with a light edge
+        vec2 e = min(q, 1.0 - q) / step1;
+        float edge = 1.0 - clamp(min(e.x, e.y) - 0.6, 0.0, 1.0);
+        color.rgb = mix(color.rgb, vec3(1.0), edge * 0.22);
+    } else if (kind == 3) { // somebody else
+        float r = length(q) * 4.0;
+        if (r > 3.4) discard;
+        color.rgb = r > 2.4 ? vec3(0.05) : c;
+    } else if (kind == 4) { // the arrow of the player. It points down when they face south
+        vec2 p = vec2(abs(q.x) * 6.0, q.y * 6.0);
+        float inside = min(4.6 - p.y - p.x * 2.0, p.y + 4.2 - max(0.0, 2.2 - p.x) * 0.9);
+        if (inside < 0.0) discard;
+        color.rgb = inside < 1.1 ? vec3(0.05) : vec3(1.0);
+    } else if (kind == 5 || kind == 6) { // a pin
+        vec2 p = kind == 6 ? vec2(q.x * 6.0, q.y * 8.0) : q * 5.0;
+        float d = kind == 6 ? max(length(p + vec2(0.0, 2.5)) - 4.6, -99.0) : abs(p.x) + abs(p.y) - 4.4;
+        if (kind == 6 && p.y > 0.0) d = min(d, abs(p.x) + (p.y - 7.0) * 0.55);
+        if (d > 0.0) discard;
+        color.rgb = d > -1.2 ? vec3(0.05) : kind == 6 && length(p + vec2(0.0, 2.5)) < 1.6 ? vec3(0.05) : c;
+    } else if (kind == 9) { // a box of the page: 0 the window of the map, 1 dark and see-through, 2 a button
+        int style = int(floor(vertexColor.b + 0.5));
+        color = style == 0 ? vec4(0.075, 0.08, 0.095, 1.0) : vec4(0.0, 0.0, 0.0, 0.62);
+        if (style == 2) color = vec4(1.0, 1.0, 1.0, 0.10);
+        if (style >= 3) { // buttons: 3 turn left, 4 turn right, 5 further away, 6 closer. 16 x 16
+            color = q.x < 1.0 || q.y < 1.0 || q.x > 15.0 || q.y > 15.0 ? vec4(0.12, 0.12, 0.125, 1.0) : q.y > 13.0 ? vec4(0.19, 0.19, 0.20, 1.0) : q.x < 2.0 || q.y < 2.0 || q.x > 14.0 ? vec4(0.43, 0.43, 0.432, 1.0) : vec4(0.283, 0.287, 0.29, 1.0);
+            vec2 p = floor(q - vec2(4.0, 3.0));  // 8 x 9
+            if (style == 3) p.x = 7.0 - p.x;
+            bool on;
+            if (style >= 5) on = (p.y == 3.0 || p.y == 4.0) && p.x >= 0.0 && p.x < 8.0 || style == 6 && (p.x == 3.0 || p.x == 4.0) && p.y >= 0.0 && p.y < 8.0;
+            else on = p.x >= 0.0 && p.x < 8.0 && p.y >= 0.0 && p.y < 8.0 && (p.y == 2.0 && p.x < 7.0 && p.x > 0.0 || p.x == 0.0 && p.y > 2.0 && p.y < 7.0 || p.y == 7.0 && p.x > 0.0 && p.x < 5.0 || p.x == 5.0 && (p.y == 1.0 || p.y == 3.0) || p.x == 4.0 && (p.y == 0.0 || p.y == 4.0));
+            if (on) color = vec4(1.0);
+        }
+    }
+    if (kind >= 10) {
+        if (kind == 11) {
+            float m = max(abs(q.x), abs(q.y));
+            if (m < 40.0 || (abs(q.x) > 40.9 && abs(q.y) > 40.9)) discard;
+            color = m < 41.0 ? vec4(0.19, 0.195, 0.205, 1.0) : vec4(0.045, 0.045, 0.05, 1.0);
+        }
+        if (kind == 14) { // a house on the minimap, with a thin dark line
+            vec2 e = min(q, 1.0 - q) / step1;
+            if (min(e.x, e.y) < 1.0) color.rgb *= 0.62;
+        }
+    }
+    return true;
+}
+// ===== end of CITY MAP =====
 bool menuDraw(out vec4 color) {
     color = vec4(0.0);
     if (textureSize(Sampler0, 0) != ivec2(256) || ivec4(round(texelFetch(Sampler0, ivec2(255), 0) * 255.0)) != ivec4(78, 29, 176, 255)) return false;
@@ -889,7 +966,7 @@ void main() {
 
     #if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)
     vec4 drawn;
-    if (menuDraw(drawn)) {
+    if (mapDraw(drawn) || menuDraw(drawn)) {
         color = drawn * ColorModulator;
         if (color.a < 0.004) discard;
     } else

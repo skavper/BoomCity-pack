@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"boomheist:block/atm_low"},"facing=east":{"model":"boomheist:block/atm_low","y":90},"facing=south":{"model":"boomheist:block/atm_low","y":180},"facing=west":{"model":"boomheist:block/atm_low","y":270}}}

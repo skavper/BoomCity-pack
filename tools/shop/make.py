@@ -15,9 +15,9 @@ W,H=400,179
 SIZES={'t':(.75,320,240,0),'s':(1,420,240,0),'b':(1.15,480,264,0),'m':(1.5,620,335,1),'l':(2,820,425,2),'h':(2.4,980,497,3)}
 LETTER={'t':.75,'s':1,'b':1,'m':1.5,'l':2,'h':2}         # how big the letters are. Whole numbers are the sharpest
 # The weapons in the order of the shop: Arm.java. A new one goes in here, in gear.py and in tools/menus.
-GUNS=('starter','grenade','rocket','drum','mortar','quad','missile','guided','cluster','inferno','drill','swarm','titan','rail'); BOMBS=('dynamite','big_bomb'); HAMMERS=('basic_hammer','hammer','wrecker','mega_hammer')
-CARDS=((39,41),(100,62),(203,62))                       # the three shapes in SHOP_CARD
-TABS=(('Guns','rocket'),('Bombs','big_bomb'),('Hammers','hammer'),('Quests','plan'),('Store','crate'))
+GUNS=('starter','grenade','rocket','drum','mortar','quad','missile','guided','cluster','inferno','drill','swarm','titan','rail'); BOMBS=('dynamite','big_bomb'); GADGETS=('c4','quake','cryo','storm','ball','tornado','airstrike','laser','blackhole','meteor'); HAMMERS=('basic_hammer','hammer','wrecker','mega_hammer')
+CARDS=((39,41),(100,62),(203,62),(39,62))               # the shapes in SHOP_CARD
+TABS=(('Guns','rocket',23),('Bombs','big_bomb',26),('Gadgets','ball',22),('Hammers','hammer',17),('Quests','plan',19),('Store','crate',25))     # word, picture, where the word starts
 # The first page, for everybody once: the button for each size is in another place, and the one that was clicked tells the size. For each size: from where to where it is high,
 # and how big. The text is 768 wide, and in smaller windows it starts 10 from the left edge, so the button is somewhere between two places: start() says which.
 START={'s':(9,36,1),'b':(36,63,1),'h':(63,99,1.25),'m':(99,135,1.25),'l':(135,171,1.25),'t':(135,171,.8)}
@@ -96,26 +96,28 @@ def main():
     pictures={}; todo=[]; cards={}                       # todo: name, picture, corner on the page, how high, line of text (what is on top is on a later line)
     def add(name,im,x,y,u,line,of=None): pictures.setdefault(of or name,im); todo.append((name,of or name,x,y,u,line))
     im=new(); w=tiny(im,'BoomCity'); add('page',sized(mark(im,'shop',unit=424,b=w),W,H),-12,-12,424,0)
-    step=77.25
-    for i,(n,g) in enumerate(TABS):
-        im=new(); w=tiny(im,n); add(f'tab_{i}',sized(mark(im,'shoptab',i,unit=80,b=w),75,22),7+step*i,17,80,1)
+    tabs=[]; x=8                                          # a tab is as wide as its word needs, so there is room for six
+    for i,(n,g,at) in enumerate(TABS):
+        im=new(); w=tiny(im,n); wide=round(at+3.7+w*4/3); add(f'tab_{i}',sized(mark(im,'shoptab',i,unit=80,b=w),wide,22),x-1,17,80,1); tabs.append((x,wide)); x+=wide+2
+    assert x-2<=392,x
     # the weapons: a card in the list, and the same picture on the stage
     where={}
     for i,n in enumerate(GUNS): where[n]=(8+41*(i%5),47+43*(i//5),0,i,0)
     for i,n in enumerate(BOMBS): where[n]=(8,47+65*i,2,2*i,1)
-    for i,n in enumerate(HAMMERS): where[n]=(8+103*(i%2),47+65*(i//2),1,i,2)
+    for i,n in enumerate(GADGETS): where[n]=(8+41*(i%5),47+65*(i//5),3,i,2)
+    for i,n in enumerate(HAMMERS): where[n]=(8+103*(i%2),47+65*(i//2),1,i,3)
     for n,(x,y,shape,place,kind) in where.items():
-        w,h=CARDS[shape]; pictures[f'gear_{n}']=gear('rocket' if n=='missile' else n,place,shape,kind); cards[n]=[x,y,w,h]
+        w,h=CARDS[shape]; pictures[f'gear_{n}']=gear('rocket' if n=='missile' else n,place,shape,kind); cards[n]=[x,y,w,h,kind]
         add(f'card_{n}',None,x-2,y-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}')
-    for n in('plan','crate','coin','jet'): pictures[f'gear_{n}']=gear(n,0,0,4)
-    for i,(_,g) in enumerate(TABS): add(f'icon_{i}',None,9+step*i,18,24,2,f'gear_{g}')
+    for n in('plan','crate','coin','jet'): pictures[f'gear_{n}']=gear(n,0,0,5)
+    for i,(_,g,_) in enumerate(TABS): add(f'icon_{i}',None,tabs[i][0],18,24,2,f'gear_{g}')
     add('city',sized(mark(new(),'city',unit=180),178,64),213,46,180,1)
     for i in range(3): add(f'stat_{i}',sized(mark(new(),'stat',i,unit=180),178,12),213,113+13*i,180,2)
     def button(name,x,y,w,h): add(name,sized(mark(new(),'button',unit=w+2),w,h),x-1,y-1,w+2,4,f'button_{w}_{h}')
     button('buy',214,154,178,20)
     # the quests and the store: parts on the left, and what is in them
     for i,y in enumerate((47,86,125)):
-        for c in(3,4): add(f'part_{c}_{i}',sized(mark(new(),'part',c,unit=102),100,36),7,y-1,102,2,f'part_{c}')
+        for c in(4,5): add(f'part_{c}_{i}',sized(mark(new(),'part',c,unit=102),100,36),7,y-1,102,2,f'part_{c}')
     add('blocks',sized(mark(new(),'box',unit=102),100,49),7,124,102,1)
     icons=('rocket','hammer','dynamite','big_bomb','coin'); rows=(47,79,112,144)
     for i,y in enumerate(rows):
@@ -155,6 +157,6 @@ def main():
             big=round(CELL*z); p=[]
             for o in ROWS: p.append({'type':'bitmap','file':f'boomlobby:font/shop/{name}.png','height':big,'ascent':7-o,'chars':[''.join(chr(0xE000+(o-ROWS[0])*128+r*16+c) if r*16+c<len(keys) else '\0' for c in range(16)) for r in range(rows)]})
             json.dump({'providers':[{'type':'space','advances':back},*p]},open(f'{FONT}/{name}_{round(z*20)}.json','w'),separators=(',',':'))
-    json.dump({'cards':cards,'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
+    json.dump({'cards':cards,'tabs':tabs,'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
     check(); print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 if __name__=='__main__': main()
