@@ -17,7 +17,8 @@ HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.di
 # The id of the weapon in Arm.java of the plugin, and the model that people hold.
 WEAPONS={'basic_hammer':'boomcity:item/basic_hammer','hammer':'boomcity:item/sledgehammer','wrecker':'boomcity:item/wrecker','mega_hammer':'boomcity:item/mega_hammer','rocket':'boomweapons:item/rpg/full','missile':'boomweapons:item/rpg/full',
  **{n:f'boomweapons:item/{n}/full' for n in ('starter','grenade','drum','quad','guided','cluster','mortar','inferno','drill','swarm','titan','rail')},      # the launchers of tools/launchers.py in BoomCity
- 'dynamite':'boomweapons:item/dynamite','big_bomb':'boomweapons:item/big_bomb'}
+ 'dynamite':'boomweapons:item/dynamite','big_bomb':'boomweapons:item/big_bomb',
+ **{n:f'boomweapons:item/gadget/{n}' for n in ('c4','quake','cryo','storm','ball','tornado','airstrike','laser','blackhole','meteor')}}      # tools/gadgets.py in BoomCity
 # The model on the banner of the store, and how it is turned.
 JET=('warjet:item/jet/far',[20,125,0])
 # More pictures for the store: weapons on top of each other, or a heap of coins (how many in each row).
@@ -224,6 +225,7 @@ def play_pieces(k):
     [add('level'+'_on'*on,1,99,26,lambda p:p.box(0,0,99,26,DARK if on else BLACK,YEL if on else None)) for on in(0,1)]
     for n in range(1,6): [add(f'party_{n}'+'_on'*on,1,74,22,lambda p:people(p,n,on)) for on in(0,1)]
     add('prize',2,99,20,lambda p:(p.box(0,0,99,20),p.put(coin(k,11),5,4.5))); [add(f'go_{c}',2,99,20,lambda p:button(p,99,20,c)) for c in('green','grey','red')]
+    for on in(0,1): add('small'+'_on'*on,1,84,33,lambda p:p.box(0,0,84,33,DARK if on else BLACK,YEL if on else None))      # the four kinds left on the page of the guns
     add('locked',2,52,11,lambda p:(p.box(0,0,52,11),p.put(padlock(k),3,2)))        # on the page of the guns
     return o
 

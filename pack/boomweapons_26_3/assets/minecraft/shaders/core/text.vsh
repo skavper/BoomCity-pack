@@ -42,7 +42,7 @@ bool isRightEdge(ivec3 c) {
 }
 const float NARROW = 400.0;       // a window with fewer interface pixels than this is narrow
 const float NARROW_LIFT = 44.0;   // there, it sits this much higher: above the hotbar, not on it
-const float NARROW_LOW = 140.0;   // but only what stands this near to the bottom. The weapon list starts 122 above it.
+const float NARROW_LOW = 160.0;   // but only what stands this near to the bottom. The weapon list starts 142 above it.
 
 // ===== MENUS: the server is never told how big a window is, but this shader knows =====
 // Pictures with the colour #FDFEF0 to #FDFEF8 are only drawn in some windows. Nothing else on the server may use these colours. The menus of
