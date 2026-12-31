@@ -8,7 +8,7 @@ import numpy as np
 SIDE=1024
 SIGN=((1,2,1),(2,3,1),(3,1,2))
 #        rough metal bright bump
-MADE={'paint':(.46,.25,0,.5),'steel':(.3,1,0,.8),'rubber':(.86,0,0,.6),'glass':(.06,.0,0,0),'fabric':(.95,0,0,.9),'glow':(.5,0,1,0),'skin':(.7,0,0,.2)}
+MADE={'paint':(.42,.06,0,.6),'steel':(.3,1,0,.8),'rubber':(.86,0,0,.6),'glass':(.06,.0,0,0),'fabric':(.95,0,0,.9),'glow':(.5,0,1,0),'skin':(.7,0,0,.2)}
 def kind(name): return name.split('_')[0] if name.split('_')[0] in MADE else None
 def fits(cubes): return sum(kind(c['name']) is not None for c in cubes)>len(cubes)*.8
 def sign(part,which):
@@ -35,6 +35,8 @@ def make(colour,cubes):
             if g==0 and w>=3*by: k=max(1,by); gx[:,:k]+=.42; gx[:,-k:]-=.42
             if g==0 and h>=3*by: k=max(1,by); gy[:k]+=.42; gy[-k:]-=.42
             n=np.sqrt(gx*gx+gy*gy+1); nx[s]=-gx/n; ny[s]=-gy/n
+    # Wiped and touched here and there. That is only seen where the light shines on it, the colours stay calm.
+    dice=np.random.default_rng(3); f=np.hypot(np.fft.fftfreq(SIDE)[:,None],np.fft.fftfreq(SIDE)[None])*SIDE; wear=np.fft.ifft2(np.fft.fft2(dice.normal(size=(SIDE,SIDE)))*np.exp(-(f/110)**2)).real; rough=np.clip(rough+wear/wear.std()*.055*(rough>.1)*(rough<.85),.05,1)
     out=np.zeros((SIDE,SIDE*3,4),np.uint8); A=big[...,3]
     for i,p in enumerate((big[...,:3]/255,np.stack([(nx*31+31)/63,(ny*31+31)/63,shade],-1),np.stack([rough,metal,glow],-1))): out[:,i*SIDE:(i+1)*SIDE,:3]=sign(p,i); out[:,i*SIDE:(i+1)*SIDE,3]=A if i==0 else 255
     return out

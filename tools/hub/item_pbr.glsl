@@ -17,8 +17,9 @@ vec3 pbrAround(vec3 d, float rough) {
     return mix(c, sky, smoothstep(0.0, 0.35 + soft, d.y));
 }
 
-bool pbrLight(ivec2 at, vec4 colour, out vec3 lit) {
-    lit = vec3(0.0);
+bool pbrLight(ivec2 at, vec4 colour, out vec4 seen) {
+    vec3 lit;
+    seen = vec4(0.0);
     ivec2 size = textureSize(Sampler0, 0);
     if (at.x + 2 * PBR_SIDE >= size.x || !pbrPart(pbrRead(at), PBR_A)) return false;
     ivec3 b = pbrRead(at + ivec2(PBR_SIDE, 0)), c = pbrRead(at + ivec2(2 * PBR_SIDE, 0));
@@ -63,6 +64,9 @@ bool pbrLight(ivec2 at, vec4 colour, out vec3 lit) {
     vec3 all = mix(vec3(0.30, 0.28, 0.27), vec3(0.52, 0.56, 0.64), n.y * 0.5 + 0.5);
     lit += hole * (diffuse * all + pbrAround(reflect(-v, n), rough) * (f0 * env.x + env.y));
     lit = mix(lit, base * 1.7, made.z);
+    // Glass is as clear as its picture says, and less so where it mirrors.
+    float mirrors = colour.a > 0.9 ? 1.0 : clamp(max(0.04 + 0.96 * pow(1.0 - nv, 4.0), dot(lit, vec3(0.45))), 0.0, 1.0);
     lit = pow(lit / (1.0 + max(lit - 0.75, 0.0)), vec3(1.0 / 2.2));
+    seen = vec4(lit, colour.a > 0.9 ? colour.a : mix(colour.a, 1.0, mirrors));
     return true;
 }
