@@ -8,6 +8,7 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/n0 to n7        the party list, one for each row: the box and the name
         hud/m0 to m7        the money in that row
         hud/s1 s2 s3        the three boxes for operators
+        hud/t1              one of them under the minimap, in a match
         hud/b2 b3 b4        the box of the building that somebody attacks: all its pictures and its name. The number is the line where it starts
         hud/c2 c3 c4        the money in it
         hud/d2 d3 d4        the ID in it, in tiny letters
@@ -28,6 +29,7 @@ BLACK = 122                      # how dark the boxes are, of 255
 TOP, STEP, BOX = 4, 17, 14       # the first line, the next one, and how high a box is
 ROWS, ROW, ROW_STEP = 8, 22, 24  # the party list
 FIRST, SECOND = 3, 22            # where the game puts the names of the first and the second boss bar
+MAP = 85                         # how much lower the one box for operators is in a match, under the minimap
 BUILDING, STRIP = 32, 4          # how high the box of a building is, and the bar in it
 PIECES = [1, 2, 4, 8, 16, 32, 64, 128]
 
@@ -257,6 +259,7 @@ def main():
         font(f"r{r + 1}", line(FIRST + 7 - TOP - STEP * r))
     for r in range(3):
         font(f"s{r + 1}", line(FIRST + 7 - TOP - STEP * r + RIGHT))
+    font("t1", line(FIRST + 7 - TOP - MAP + RIGHT))
     # In the world, glyphs on top of each other flicker. So there is no box here: the text display has its own background.
     font("sign", [pic("icon_" + n, chr(0xE020 + i), 9, 8) for i, n in enumerate(ICONS)] + [ascii_at(7)])
     for r in range(2, 5):
