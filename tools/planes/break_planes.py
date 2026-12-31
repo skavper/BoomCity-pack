@@ -1,6 +1,7 @@
 """Cuts the planes into the bits that can break off.   usage: python tools/planes/break_planes.py
 
-It only reads the models of the jet and the bomber. For each plane it writes into pack/assets/boomcity/*/planes/<plane>/:
+First it closes the slits beside the moving parts of the jet, in their models and in far. That changes nothing the second time.
+Then it only reads the models of the jet and the bomber. For each plane it writes into pack/assets/boomcity/*/planes/<plane>/:
 the body without its bits (core) and the six bits, and whole_<name>: the same with the moving parts that are on it.
 Run it again after a change of one of the two models.
 """
@@ -23,6 +24,36 @@ PLANES = {
         "on": {"tip": ["aileron_", "rudder_"], "wing": ["flap_"], "tail": ["stab_"], "core": ["airbrake", "door_r", "door_l", "bomb_r", "bomb_l"]},
     },
 }
+
+# The jet of Gennie has slits of about half a unit beside its moving parts, and the sky shows through them. Here is how far those boxes
+# reach instead, a bit into what is beside them: part -> number of the box -> side -> place, in units from the middle, for the right wing.
+CLOSE = {
+    "flap": {0: {"x0": 30.05, "x1": 47.25}, 1: {"x0": 30.05, "x1": 47.25}},
+    "aileron": {0: {"x0": 47.15, "x1": 67.75}, 1: {"x0": 47.15, "x1": 67.75}},
+    "rudder": {0: {"y1": 33.15, "z0": 79.5}, 1: {"y1": 33.15}},
+}
+
+
+def close():
+    folder = ASSETS / "warjet/models/item/jet"
+    far = json.loads((folder / "far.json").read_text(encoding="utf-8"))
+    for part, boxes in CLOSE.items():
+        for side in "rl":
+            path = folder / f"{part}_{side}.json"
+            model = json.loads(path.read_text(encoding="utf-8"))
+            for number, sides in boxes.items():
+                e = model["elements"][number]
+                same = [f for f in far["elements"] if f == e]
+                if len(same) != 1:
+                    raise SystemExit(f"far has {len(same)} of box {number} of {part}_{side}")
+                for where, v in sides.items():
+                    axis, end = "xyz".index(where[0]), where[1] == "1"
+                    if axis == 0 and side == "l":
+                        v, end = -v, not end
+                    for box in (e, same[0]):
+                        box["to" if end else "from"][axis] = round(v * SCALE + 8, 4)
+            write(path, model)
+    write(folder / "far.json", far)
 
 
 def middle(e):
@@ -57,6 +88,7 @@ def write(path, data):
 
 
 def main():
+    close()
     for kind in ("models/item", "items"):
         shutil.rmtree(ASSETS / "boomcity" / kind / OUT, ignore_errors=True)
     for plane, p in PLANES.items():
