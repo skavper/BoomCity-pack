@@ -6,7 +6,7 @@ from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); TMP=os.path.join(tempfile.gettempdir(),'boomcity_city'); os.makedirs(TMP,exist_ok=True)
 EYE,LOOK,VIEW,SUN,HAZE=(150,74,178),(66,41,62),36,(.75,.40,.5),.0011        # the BOOM CITY sign, at sunset
 SKY=[(0,'1b1740'),(.16,'43265f'),(.30,'a8476a'),(.42,'ff9a56'),(.55,'ffd08a'),(1,'ffd08a')]
-SIZES={'s':(640,376),'m':(960,574),'l':(1280,754)}
+SIZES={'s':(640,376),'m':(960,574),'l':(1280,754),'h':(1536,898)}
 if __name__=='__main__':
     ray,scene=f'{TMP}/ray',f'{TMP}/scene.bin'
     subprocess.run(['cc','-O3','-fopenmp','-o',ray,f'{HERE}/ray.c','-lm'],check=True,stderr=subprocess.DEVNULL)
