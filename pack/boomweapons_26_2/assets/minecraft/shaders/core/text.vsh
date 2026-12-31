@@ -65,7 +65,7 @@ bool isHidden(int mark, vec2 window) {
 // ===== SMOOTH HUD: text that moves by itself in every frame. Smooth.java makes it =====
 // The font puts the text 10000 pixels too low for each side number, so normal text can never be taken for smooth text.
 //   side 1 = middle of the screen, 2 = right edge, 3 = left edge. 4 is the party list, which only goes to the left edge,
-//   and 5 the server box of operators, which only goes to the right edge. 6 is the list of broken blocks
+//   and 5 the server box of operators, which only goes to the right edge. 6 is the list of broken blocks, 7 and 8 the level bar
 // boomweapons:space puts it 4096 * band too far right.  band = look + 8 * easing
 // The colour is not a colour, it holds the move:
 //   red   = start: world game time modulo 240, or 255 = stands still
@@ -153,6 +153,23 @@ vec4 feedText(inout vec3 pos, vec4 mark, float middle) {
     return color;
 }
 
+// ===== LEVEL BAR: the box with the level and the XP, at the bottom in the middle. Hud.java of BoomVoxels makes it =====
+// Side 7 = the box and the words, with their real colours. Side 8 = the full bar, which is cut off where the XP end. Its colour holds the move:
+//   red = start, the same as above.  green = pixels of the bar at the start.  blue = at the end
+// The font puts everything as far over the bottom as it says, and what is above the hotbar of the lobby 500 pixels lower.
+// In windows this wide the box would touch the buttons left of the ammo box, so there it sits higher.
+const float LEVEL_TICKS = 10.0, LEVEL_WIDE = 182.0;
+const vec2 LEVEL_TIGHT = vec2(400.0, 475.0);
+const float LEVEL_LIFT = 26.0;
+
+float levelBar(vec4 mark) {
+    ivec3 m = ivec3(round(mark.rgb * 255.0));
+    if (m.r >= 240) return float(m.b);
+    float age = mod(GameTime * 24000.0 - float(m.r), SMOOTH_CLOCK);
+    if (age > SMOOTH_EARLY) age = 0.0;
+    return mix(float(m.g), float(m.b), smoothEase(0, clamp(age / LEVEL_TICKS, 0.0, 1.0)));
+}
+
 #endif
 // ===== end of SMOOTH HUD =====
 
@@ -174,6 +191,7 @@ void menuCull(vec3 mark) {
 
 void main() {
     vec3 pos = Position;
+    vec2 uv = UV0;
     vec4 textColor = Color;
 #ifndef AFFECTED_BY_FOG_AND_LIGHT
     if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
@@ -223,6 +241,26 @@ void main() {
             toRight = true;
             toLeft = false;
         }
+        // LEVEL BAR
+        if (side == 7 || side == 8) {
+            vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
+            pos = Position;
+            pos.y -= SMOOTH_LOW * float(side);
+            bool lobby = pos.y > 200.0;
+            if (lobby) pos.y -= 500.0;
+            else if (window.x >= LEVEL_TIGHT.x && window.x < LEVEL_TIGHT.y) pos.y -= LEVEL_LIFT;
+            pos.y += floor(window.y + 0.01);
+            textColor = Color;
+            if (side == 8) {
+                textColor.rgb = vec3(1.0);
+                if ((gl_VertexID & 3) >= 2) {
+                    float cut = LEVEL_WIDE - levelBar(Color);
+                    pos.x -= cut;
+                    uv.x -= cut / 256.0;       // Minecraft puts the letters in pictures of 256 x 256
+                }
+            }
+            toRight = toLeft = false;
+        }
         if (toRight || toLeft) {
             float guiWidth = 2.0 / ProjMat[0][0];
             float toEdge = floor(guiWidth * 0.5 + 0.01); // from the middle of the screen to the edge
@@ -244,5 +282,5 @@ void main() {
 #else
     vertexColor = textColor;
 #endif
-    texCoord0 = UV0;
+    texCoord0 = uv;
 }

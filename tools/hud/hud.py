@@ -9,6 +9,7 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/m0 to m7        the money in that row
         hud/s1 s2 s3        the three boxes for operators
         hud/head            the pixels of the heads
+        hud/level           the level bar at the bottom, and hud/level_high the same one above the hotbar of the lobby
         hud/sign            icons and letters for text in the world
 Everything of the party list is LEFT too low, and the boxes for operators RIGHT. text.vsh (BoomCity, weapons/tools) brings them to
 the edge of the screen and keeps their colours. In a game without that shader they are not there."""
@@ -49,6 +50,12 @@ ICONS = {
     # a clock
     "tick": ["..sssss..", ".swwwwws.", "swwwrwwws", "swwwrwwws", "swwwrrrws", "swwwwwwws", "swwwwwwws", ".swwwwws.", "..sssss.."],
 }
+# The level bar. Everything of it is LEVEL too low and the part that fills FILL, and in the lobby another HIGHER. text.vsh brings it to the bottom.
+LEVEL, FILL, HIGHER = -70000, -80000, -500
+PANEL, BAR = (190, 22), (182, 5)
+BAR_AT = 29                      # the top of the bar is this far over the bottom, exactly like Minecraft's XP bar
+ABOVE = 15                       # and this much higher in the lobby, where our hotbar ends 32 over the bottom
+GOLDS = ["FFF0A8", "FFD95A", "FFC52E", "F0A51C", "C9790F"]
 COIN = [".ygG.", "yyggG", "ygGgb", "yggGb", ".Ggb."]     # small, for the party list
 
 
@@ -78,6 +85,38 @@ def box(h):
             left.putpixel((x, yy), (0, 0, 0, round(BLACK * a)))
     return {"left": left, "right": left.transpose(Image.Transpose.FLIP_LEFT_RIGHT),
             **{f"mid{w}": Image.new("RGBA", (w, h), (0, 0, 0, BLACK)) for w in PIECES}}
+
+
+def panel(gold):
+    """The box of the level, with an empty groove for the bar."""
+    w, h = PANEL
+    im = Image.new("RGBA", PANEL, (0, 0, 0, BLACK))
+    left, top = (w - BAR[0]) // 2, 13
+    for x in range(BAR[0]):
+        for y in range(BAR[1]):
+            corner = x in (0, BAR[0] - 1) and y in (0, BAR[1] - 1)
+            im.putpixel((left + x, top + y), (0, 0, 0, BLACK) if corner else (66, 69, 80, 235) if y else (42, 44, 52, 240))
+    if gold:
+        for x in range(w):
+            for y in range(h):
+                if x in (0, w - 1) or y in (0, h - 1):
+                    im.putpixel((x, y), rgba("FFD24A"))
+    for x, y, a in ((0, 0, 0), (1, 0, .55), (0, 1, .55)):
+        for xx in (x, w - 1 - x):
+            for yy in (y, h - 1 - y):
+                r, g, b, old = im.getpixel((xx, yy))
+                im.putpixel((xx, yy), (r, g, b, round(old * a)))
+    return im
+
+
+def fill():
+    """The full bar. text.vsh cuts it off where the XP end."""
+    im = Image.new("RGBA", BAR)
+    for y, c in enumerate(GOLDS):
+        for x in range(BAR[0]):
+            if not (x in (0, BAR[0] - 1) and y in (0, BAR[1] - 1)):
+                im.putpixel((x, y), rgba(c))
+    return im
 
 
 def main():
@@ -135,6 +174,15 @@ def main():
             heads.append({"type": "bitmap", "file": tex + "pixels.png", "height": 2, "ascent": SECOND + 7 - TOP - ROW_STEP * r - 3 - 2 * y + LEFT,
                           "chars": ["".join(chr(first + i) for i in range(8))]})
     font("head", heads)
+
+    save("level", panel(False))
+    save("level_up", panel(True))
+    save("level_fill", fill())
+    for name, more in (("level", 0), ("level_high", ABOVE + HIGHER)):
+        # A glyph at the top of the first boss bar with this ascent is `over` pixels over the bottom, when text.vsh has moved it.
+        up = lambda over: FIRST + 7 + over + more
+        font(name, [pic("level", "\ue000", PANEL[1], up(BAR_AT + 13) + LEVEL), pic("level_up", "\ue001", PANEL[1], up(BAR_AT + 13) + LEVEL),
+                    pic("level_fill", "\ue002", BAR[1], up(BAR_AT) + FILL), ascii_at(up(BAR_AT + 10) + LEVEL)])
 
     for i, n in enumerate(ICONS):
         table.append(f"icon {n} {icon(ICONS[n], 12).getbbox()[2]}")
