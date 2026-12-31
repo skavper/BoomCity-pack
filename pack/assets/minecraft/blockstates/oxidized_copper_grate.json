@@ -1,0 +1,1 @@
+{"variants":{"waterlogged=false":[{"model":"boomheist:block/count"},{"model":"boomheist:block/count","y":90},{"model":"boomheist:block/count","y":180},{"model":"boomheist:block/count","y":270}],"waterlogged=true":[{"model":"boomheist:block/count"},{"model":"boomheist:block/count","y":90},{"model":"boomheist:block/count","y":180},{"model":"boomheist:block/count","y":270}]}}

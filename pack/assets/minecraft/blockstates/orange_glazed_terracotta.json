@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"boomheist:block/teller"},"facing=east":{"model":"boomheist:block/teller","y":90},"facing=south":{"model":"boomheist:block/teller","y":180},"facing=west":{"model":"boomheist:block/teller","y":270}}}

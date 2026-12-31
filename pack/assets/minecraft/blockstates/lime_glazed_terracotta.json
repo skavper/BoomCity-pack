@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"boomheist:block/server"},"facing=east":{"model":"boomheist:block/server","y":90},"facing=south":{"model":"boomheist:block/server","y":180},"facing=west":{"model":"boomheist:block/server","y":270}}}

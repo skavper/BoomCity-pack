@@ -1,0 +1,1 @@
+{"variants":{"waterlogged=false":[{"model":"boomheist:block/cash"},{"model":"boomheist:block/cash","y":90},{"model":"boomheist:block/cash","y":180},{"model":"boomheist:block/cash","y":270}],"waterlogged=true":[{"model":"boomheist:block/cash"},{"model":"boomheist:block/cash","y":90},{"model":"boomheist:block/cash","y":180},{"model":"boomheist:block/cash","y":270}]}}
