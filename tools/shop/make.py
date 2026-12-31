@@ -21,9 +21,10 @@ TABS=(('Guns','rocket'),('Bombs','big_bomb'),('Hammers','hammer'),('Quests','pla
 # The first page, for everybody once: the button for each size is in another place, and the one that was clicked tells the size. For each size: from where to where it is high,
 # and how big. The text is 768 wide, and in smaller windows it starts 10 from the left edge, so the button is somewhere between two places: start() says which.
 START={'s':(9,36,1),'b':(36,63,1),'h':(63,99,1.25),'m':(99,135,1.25),'l':(135,171,1.25),'t':(135,171,.8)}
-NONE=(9,36,60,200)                                      # for games that skip our shaders: high from, to, left, right
+# For games that skip our shaders: high from, to, left, right. It can be clicked by others too, who do not see it. So it only counts after a second click, in another place.
+NONES={'none':(9,36,60,200),'none2':(63,90,60,200)}
 def start():
-    out={'none':NONE}
+    out=dict(NONES)
     for n,(y0,y1,z) in START.items():
         mid=lambda w:min(w//2-10,384); out[n]=(y0,y1,round(mid(SIZES[n][1])+10*z),round((mid(420) if n=='t' else 384)+140*z))
     for a,p in out.items():
@@ -142,9 +143,9 @@ def main():
         sizes[size]={'k':k,'drop':DROP(k),'lines':lines,'old':old,'letter':LETTER[size],'pieces':info}
     out=[]; info={}
     # + 4: that is where the lines of text are that get the clicks.
-    for i,(n,(y0,y1,z)) in enumerate([*START.items(),('none',(*NONE[:2],1))]):
-        f='start_none' if n=='none' else 'start'; high=26 if n=='none' else round(304*z); mid=(y0+y1)/2+4; top=round(mid-13 if n=='none' else min(mid-23*z,188-50*z))-4; line=1 if n=='none' else 0
-        info[n]=[0xE000+i,NONE[2] if n=='none' else round(384-152*z),line,(140 if n=='none' else high)+1]; out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':7-(top-9*line),'chars':[chr(0xE000+i)]})
+    for i,(n,(y0,y1,z)) in enumerate([*START.items(),*((n,(*p[:2],1)) for n,p in NONES.items())]):
+        f='start_none' if n in NONES else 'start'; high=26 if n in NONES else round(304*z); mid=(y0+y1)/2+4; top=round(mid-13 if n in NONES else min(mid-23*z,188-50*z))-4; line=1 if n in NONES else 0
+        info[n]=[0xE000+i,NONES[n][2] if n in NONES else round(384-152*z),line,(140 if n in NONES else high)+1]; out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':7-(top-9*line),'chars':[chr(0xE000+i)]})
     json.dump({'providers':out},open(f'{FONT}/start.json','w'),separators=(',',':'))
     letters={}; back={chr((0xF800 if i<0 else 0xF820)+abs(i)):i for i in range(-9,10) if i}
     for name,al,high in(('pixel',PIXEL,8),('tiny',TINY,5)):

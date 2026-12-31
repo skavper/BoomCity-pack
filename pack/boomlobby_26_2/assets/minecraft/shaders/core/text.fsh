@@ -514,8 +514,8 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         vec2 p = q - 1.0;
         color = logInset(p, vec2(size.x - 48.0, size.y));
         for (int k = 0; k < most; k++) {
-            vec2 o = floor(p - vec2(46.0 + 6.0 * float(k), 3.0));
-            if (!menuIn(o, vec2(0.0), vec2(5.0, 6.0))) continue;
+            vec2 o = floor(p - vec2(46.0 + 5.0 * float(k), 3.0));
+            if (!menuIn(o, vec2(0.0), vec2(4.0, 6.0))) continue;
             bool lit = k < level;
             color.rgb = lit ? (o.y < 1.0 ? menuHex(0xFFE58C) : o.y > 4.0 ? menuHex(0xC98F14) : menuHex(0xFFC42B)) : menuHex(o.y < 1.0 ? 0x1A1B1C : 0x3A3B3D);
             if (k == level && can == 1) color.rgb = mix(color.rgb, vec3(0.40, 0.75, 0.30), 0.45 + 0.45 * sin(t * 4.0));
