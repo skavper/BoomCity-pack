@@ -1,21 +1,21 @@
 """The big things that stand in the lobby: the podium, the lucky wheel, the crates, the golden bomb, the ball and the launch pads.
 python3 tools/lobbybar/props.py      (needs Pillow), then python3 tools/build.py
-Most models are lists of boxes, which paint.py gives their surface. The crate, the gift and the cup are made in Gennie (gennie.py). 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
+Most models are lists of boxes, which paint.py gives their surface. The crate, the gift, the cup, the bombs, the pad and the stand of the wheel are made in Gennie (gennie.py); wheel.py and boards.py draw the wheel and the boards. 16 units are a block, x to the right, y up, the front is +z. The middle of the foot is 8, 0, 8.
 It writes {items,models/item,textures/item}/plaza/ in pack/assets/boomcity. Podium.java, Fun.java, Wheel.java and Toys.java of BoomLobby put them up."""
 import json, math, shutil, sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import boards
 import gennie
+import wheel
 from paint import SIDES, Atlas
 
 A = HERE.parents[1] / "pack/assets/boomcity"
 COLORS = {"yellow": "FFC62B", "black": "2A2D36", "coal": "3B414E", "steel": "8C97A8", "white": "FFFFFF", "paper": "F4EFE2", "red": "E8382F",
           "green": "3FB55A", "leaf": "2B8A44", "gold": "F2B935", "honey": "C98A1C", "sun": "FFDF73", "silver": "C3CCD8", "chrome": "8F9BAC", "frost": "E4EAF1",
-          "bronze": "D08048", "copper": "9C5B2E", "peach": "EDB283", "marble": "DDD8CC", "carpet": "BE2B28", "wine": "8E1F20", "night": "23262F", "cyan": "46D5F2", "rope": "CB8F4C", "ember": "FF7A1E"}
-FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+          "bronze": "D08048", "copper": "9C5B2E", "peach": "EDB283", "marble": "DDD8CC", "carpet": "BE2B28", "wine": "8E1F20", "night": "23262F", "cyan": "46D5F2", "rope": "CB8F4C", "ember": "FF7A1E", "iron": "5A6170", "lit": "FFE08A", "unlit": "7A4A1C"}
 
 
 def rgb(h):
@@ -49,143 +49,126 @@ def mirror(boxes):
     return boxes + [((16 - b[0], a[1], a[2]), (16 - a[0], b[1], b[2]), c) for a, b, c in boxes]
 
 
+def stripes(x0, x1, y0, y1, z, wide=1.6, deep=.25):
+    """A warning band on the front: yellow and black, every piece a little slanted by two steps."""
+    out, n = [((x0, y0, z), (x1, y1, z + deep), "black")], int((x1 - x0) // (2 * wide))
+    gap, half = (x1 - x0) / n, (y1 - y0) / 2
+    for i in range(n):
+        x = x0 + i * gap + .1
+        out += [((x, y0 + .05, z + deep), (x + wide, y0 + half, z + deep + .1), "yellow"), ((x + .5, y0 + half, z + deep), (min(x1, x + wide + .5), y1 - .05, z + deep + .1), "yellow")]
+    return out
+
+
 def plinth(n, high, main, dark, light):
-    """One step of the podium, 34 wide and 30 deep. The name of the player stands on the dark plate at the front."""
+    """One step of the podium, 34 wide and 30 deep: a steel box with a frame in the metal of the medal. The name of the player stands on the dark plate at the front."""
     x0, x1, z0, z1 = -9, 25, -7, 23
     top = high - 3
     out = [((x0, 0, z0), (x1, 2, z1), "night"), ((x0 + .6, 2, z0 + .6), (x1 - .6, 3.2, z1 - .6), dark),
-           ((x0 + 2, 3.2, z0 + 2), (x1 - 2, top, z1 - 2), "marble"), ((x0 + 1.2, top, z0 + 1.2), (x1 - 1.2, top + 1, z1 - 1.2), dark),
+           ((x0 + 2, 3.2, z0 + 2), (x1 - 2, top, z1 - 2), "iron"), ((x0 + 1.2, top, z0 + 1.2), (x1 - 1.2, top + 1, z1 - 1.2), dark),
            ((x0, top + 1, z0), (x1, high - .4, z1), main), ((x0 + 1, high - .4, z0 + 1), (x1 - 1, high, z1 - 1), light),
-           ((x0 + 4, high, z0 + 4), (x1 - 4, high + .25, z1 - 4), "carpet"), ((x0 + 5, high + .25, z0 + 5), (x1 - 5, high + .4, z1 - 5), "wine")]
-    # pillars on the corners
-    out += mirror([((x0 + 1, 3.2, z1 - 4), (x0 + 4, top, z1 - 1), main), ((x0 + .7, 3.2, z1 - 4.3), (x0 + 4.3, 4.4, z1 - .7), dark), ((x0 + .7, top - 1.2, z1 - 4.3), (x0 + 4.3, top, z1 - .7), dark),
-                   ((x0 + 1, 3.2, z0 + 1), (x0 + 4, top, z0 + 4), main)])
-    front = z1 - 2
+           ((x0 + 3, high, z0 + 3), (x1 - 3, high + .2, z1 - 3), "coal"), ((x0 + 4, high + .2, z0 + 4), (x1 - 4, high + .4, z1 - 4), "carpet"), ((x0 + 5, high + .4, z0 + 5), (x1 - 5, high + .5, z1 - 5), "wine")]
+    out += stripes(x0 + .8, x1 - .8, .35, 1.65, z1)
+    # pillars on the corners, with bolts, rings and a lamp
+    for z, out_z in ((z1 - 4, .3), (z0 + 1, -.3)):
+        out += mirror([((x0 + 1, 3.2, z), (x0 + 4, top, z + 3), main), ((x0 + .7, 3.2, z - .3), (x0 + 4.3, 4.6, z + 3.3), dark), ((x0 + .7, top - 1.4, z - .3), (x0 + 4.3, top, z + 3.3), dark),
+                       ((x0 + .8, high * .5 - .5, z - .2), (x0 + 4.2, high * .5 + .7, z + 3.2), dark)])
+    out += mirror([((x0 + 2, y, z1 - 1), (x0 + 3, y + 1, z1 - .6), light) for y in (5.4, top - 3.2)])
     # the plate for the name, and over it the number between two stars
+    front = z1 - 2
     out += [((-3.6, 3.6, front), (19.6, 9.4, front + 1), dark), ((-3, 4.1, front + .5), (19, 8.9, front + 1.3), "night")]
-    out += [((-4, 9.9, front), (20, top - .4, front + .3), "night")]
+    out += mirror([((-3.45, y, front + 1), (-3.05, y + .4, front + 1.45), light) for y in (3.7, 8.9)])
+    out += [((-4.3, 9.7, front), (20.3, top - .2, front + .3), "coal"), ((-3.8, 10.1, front + .3), (19.8, top - .6, front + .45), "night")]
+    out += mirror([((-4.2, y, front + .3), (-3.4, y + .8, front + .8), "steel") for y in (9.8, top - 1.1)])
     room = top - 1 - 10
     px = min(1.75, room / 7)
     y = 10.2 + room / 2 + 3.5 * px
-    out += sign(DIGIT[n], 8 - 3 * px + .3, y - .3, front, px, dark, .7) + sign(DIGIT[n], 8 - 3 * px, y, front + .5, px, light, .9)
+    out += sign(DIGIT[n], 8 - 3 * px + .3, y - .3, front + .2, px, dark, .7) + sign(DIGIT[n], 8 - 3 * px, y, front + .7, px, light, .9)
     s = px * .5
-    for x in (-3.5, 19.5 - 7 * s):
-        out += sign(STAR, x, y - 3.5 * px + 3.5 * s, front, s, main, .6)
-    # studs on the sides
-    for z in (0, 8, 16):
-        out += mirror([((x0 + 1.6, high * .45, z - 1.5), (x0 + 2, high * .45 + 3, z + 1.5), main)])
+    for x in (-3.3, 19.3 - 7 * s):
+        out += sign(STAR, x + .15, y - 3.5 * px + 3.5 * s - .15, front + .2, s, dark, .5) + sign(STAR, x, y - 3.5 * px + 3.5 * s, front + .5, s, main, .5)
+    # lamps under the edge that shine on the number
+    for x in (1, 13):
+        out += [((x - .4, top - .9, front + .4), (x + 2.4, top - .1, front + 2.4), "coal"), ((x - .1, top - 1.1, front + .8), (x + 2.1, top - .9, front + 2.1), "lit")]
+    # a sheet with bolts and a vent on both sides
+    out += mirror([((x0 + 1.6, 5, z0 + 6), (x0 + 2, top - 1.6, z1 - 6), "coal")] + [((x0 + 1.2, y, z), (x0 + 1.6, y + .8, z + .8), "steel") for y in (5.4, top - 2.8) for z in (z0 + 6.5, z1 - 7.3)]
+                  + [((x0 + 1.1, 7 + i * 1.7, z0 + 9), (x0 + 1.6, 7.8 + i * 1.7, z1 - 9), dark) for i in range(int((top - 10) / 1.7))])
     return out
 
 
-def ring(r, x, y, z, deep, color, thick=1.0, parts=10):
-    """A round thing of boxes, flat on the front."""
-    out = []
-    for i in range(-parts, parts):
-        a = (i + .5) / parts
-        h = math.sqrt(1 - a * a) * r
-        out.append(((x + i * r / parts, y - h, z), (x + (i + 1) * r / parts, y + h, z + deep), color))
-    return out
+def spike(x, z, big):
+    """A point of the crown: three steps and a pearl."""
+    w = 1.3 if big else 1
+    out = [((x - w, 3, z - .5), (x + w, 4.4, z + .5), "gold"), ((x - w * .65, 4.4, z - .45), (x + w * .65, 5.8, z + .45), "gold")]
+    top = 5.8
+    if big:
+        out.append(((x - .4, 5.8, z - .4), (x + .4, 7, z + .4), "gold"))
+        top = 7
+    return out + [((x - .55, top, z - .55), (x + .55, top + 1.1, z + .55), "sun")]
 
 
-def ball(look, r=8):
-    """A round thing around 8, 8, 8 of whole units. Its boxes never overlap, so nothing flickers. paint.balls gives it its colours."""
-    full = {(x, y, z) for x in range(-r, r) for y in range(-r, r) for z in range(-r, r) if math.hypot(x + .5, y + .5, z + .5) <= r + .05}
-    out, y = [], -r
-    while y < r:
-        layer = {(x, z) for x, q, z in full if q == y}
-        top = y + 1
-        while top < r and {(x, z) for x, q, z in full if q == top} == layer:
-            top += 1
-        rows = [(z, min(x for x, q in layer if q == z), max(x for x, q in layer if q == z) + 1) for z in sorted({z for _, z in layer})]
-        while rows:                                 # rows of the same width are one box
-            same = [row for row in rows if row[1:] == rows[0][1:] and row[0] - rows[0][0] == rows.index(row)]
-            z, x0, x1 = rows[0]
-            out.append(((8 + x0, 8 + y, 8 + z), (8 + x1, 8 + top, 8 + z + len(same)), look))
-            rows = rows[len(same):]
-        y = top
-    return out
-
-
-FUSE = [((5.5, 15.4, 5.5), (10.5, 16.6, 10.5), "steel"), ((6.2, 16.6, 6.2), (9.8, 17.6, 9.8), "chrome"), ((7.3, 17.6, 7.3), (8.7, 19.8, 8.7), "rope"), ((7.8, 19.6, 7.35), (10.4, 20.9, 8.65), "rope"), ((10.2, 19.8, 6.9), (12.2, 21.8, 9.1), "red"), ((10.7, 20.3, 7.4), (11.7, 23, 8.6), "yellow"), ((9.9, 20.4, 7.5), (12.5, 21.3, 8.5), "sun")]
+CROWN = [((3, 0, 3), (13, 3, 4), "gold"), ((3, 0, 12), (13, 3, 13), "gold"), ((3, 0, 4), (4, 3, 12), "gold"), ((12, 0, 4), (13, 3, 12), "gold"), ((2.6, 0, 2.6), (13.4, .8, 13.4), "honey"), ((4, .8, 4), (12, 2.2, 12), "carpet"), ((5, 2.2, 5), (11, 3.2, 11), "carpet")]
+CROWN += [b for z in (3.5, 12.5) for x in (3.9, 8, 12.1) for b in spike(x, z, x == 8)] + mirror([((3, 3, 7), (4, 4.6, 9), "gold"), ((3.05, 4.6, 7.4), (3.95, 5.8, 8.6), "gold"), ((2.95, 5.8, 7.45), (4.05, 6.9, 8.55), "sun")])
+CROWN += [((x, .25, z), (x + .5, .65, z + .25), "sun") for z in (13.4, 2.35) for x in (3.4, 4.8, 6.2, 9.3, 10.7, 12.1)]
+CROWN += [((6.9, .95, 13), (9.1, 2.75, 13.2), "honey"), ((7.2, 1.15, 13.2), (8.8, 2.55, 13.6), "red"), ((7.4, 2.1, 13.6), (7.9, 2.4, 13.7), "peach")]
+CROWN += mirror([((4.3, 1.15, 13), (5.9, 2.45, 13.2), "honey"), ((4.6, 1.35, 13.2), (5.6, 2.25, 13.45), "cyan"), ((2.7, 1.1, 7.2), (3, 2.6, 8.8), "red")])
 
 MODELS = {
     "podium1": plinth(1, 31, "gold", "honey", "sun"), "podium2": plinth(2, 26, "silver", "chrome", "frost"), "podium3": plinth(3, 22, "bronze", "copper", "peach"),
     # the floor under the three steps. It is 2.6 times as big in the game
     "stage": [((-15, 0, -1), (31, 1, 17), "night"), ((-14.6, 1, -.6), (30.6, 1.5, 16.6), "coal")]
              + [((-14.6 + i * 1.413, .1, 16.9), (-14.6 + (i + .5) * 1.413, .95, 17.1), "yellow") for i in range(32)] + [((5.5, 1.5, 9), (10.5, 1.55, 16.6), "carpet")],
-    "crown": [((3, 0, 3), (13, 3, 4), "gold"), ((3, 0, 12), (13, 3, 13), "gold"), ((3, 0, 4), (4, 3, 12), "gold"), ((12, 0, 4), (13, 3, 12), "gold"), ((2.7, 0, 2.7), (13.3, .8, 13.3), "honey"), ((4, .7, 4), (12, .9, 12), "carpet")]
-             + [((x - .9, 3, z - .5), (x + .9, 5, z + .5), "gold") for x in (3.9, 8, 12.1) for z in (3.5, 12.5)] + [((x - .4, 5, z - .4), (x + .4, 6.4, z + .4), "sun") for x in (3.9, 8, 12.1) for z in (3.5, 12.5)]
-             + [((x - .5, 3, 7.1), (x + .5, 5, 8.9), "gold") for x in (3.5, 12.5)] + [((x - .4, 5, 7.6), (x + .4, 6.4, 8.4), "sun") for x in (3.5, 12.5)]
-             + [((7.2, 1.1, 12.9), (8.8, 2.4, 13.3), "red"), ((4.6, 1.3, 12.9), (5.6, 2.2, 13.2), "cyan"), ((10.4, 1.3, 12.9), (11.4, 2.2, 13.2), "cyan")],
+    "crown": CROWN,
     # a bowl on a pillar, the plugin makes the fire
-    "fire": [((3, 0, 3), (13, 1.5, 13), "night"), ((4, 1.5, 4), (12, 3, 12), "honey"), ((5, 3, 5), (11, 4.2, 11), "coal"), ((6, 4.2, 6), (10, 18, 10), "coal"), ((5.4, 9, 5.4), (10.6, 10.4, 10.6), "gold"),
-             ((5, 17, 5), (11, 18.4, 11), "honey"), ((4, 18.4, 4), (12, 20, 12), "black"), ((3, 20, 3), (13, 21.6, 13), "black"), ((3.6, 21.6, 3.6), (12.4, 22.2, 12.4), "wine")]
-            + mirror([((2, 21.6, 2), (3.6, 23.4, 14), "gold")]) + [((3.6, 21.6, z), (12.4, 23.4, z + 1.6), "gold") for z in (2, 12.4)]
-            + mirror([((1.4, 19.4, z), (3.6, 24.8, z + 2.2), "honey") for z in (1.4, 12.4)])
-            + mirror([((5.4, 4.2, z), (6.6, 9, z + 1.2), "gold") for z in (5.4, 9.4)])
+    "fire": [((2.6, 0, 2.6), (13.4, 1, 13.4), "night"), ((3.4, 1, 3.4), (12.6, 2, 12.6), "honey"), ((4.4, 2, 4.4), (11.6, 3.4, 11.6), "coal"), ((6, 3.4, 6), (10, 18, 10), "iron"), ((5.4, 9, 5.4), (10.6, 10.4, 10.6), "gold"), ((5.6, 13.6, 5.6), (10.4, 14.4, 10.4), "coal"),
+             ((5, 17, 5), (11, 18.4, 11), "honey"), ((4, 18.4, 4), (12, 20, 12), "black"), ((3, 20, 3), (13, 21.6, 13), "coal"), ((3.6, 21.6, 3.6), (12.4, 22.2, 12.4), "wine")]
+            + stripes(3.2, 12.8, 20.2, 21.4, 13, 1.1, .15) + mirror([((2, 21.6, 2), (3.6, 23.4, 14), "gold")]) + [((3.6, 21.6, z), (12.4, 23.4, z + 1.6), "gold") for z in (2, 12.4)]
+            + mirror([((1.4, 19.4, z), (3.6, 24.8, z + 2.2), "honey") for z in (1.4, 12.4)]) + mirror([((1.7, 24.8, z), (3.3, 25.6, z + 1.6), "sun") for z in (1.7, 12.7)])
+            + mirror([((5.2, 3.4, z), (6.4, 9, z + 1.2), "gold") for z in (5.2, 9.6)]) + mirror([((4, 4.2, z), (5.2, 6.4, z + 1.2), "steel") for z in (5.2, 9.6)])
+            # a gas pipe up the side with two clamps, and a small gauge
+            + [((10.4, 3, 7.4), (11.4, 18.4, 8.4), "copper"), ((9.8, 5.6, 7), (11.7, 6.4, 8.8), "steel"), ((9.8, 15.4, 7), (11.7, 16.2, 8.8), "steel"), ((10.2, 11, 7), (12, 12.8, 8.8), "coal"), ((10.5, 11.3, 8.8), (11.7, 12.5, 9.05), "paper"), ((11, 11.8, 9.05), (11.2, 12.4, 9.15), "red")]
+            + mirror([((4.8, y, 11.6), (5.6, y + .8, 11.9), "steel") for y in (2.3,)])
             + [((x, 22.2, z), (x + w, 22.2 + h, z + w), c) for x, z, w, h, c in ((4.2, 4.4, 2.6, 1.4, "coal"), (7.2, 4, 2.2, 1, "ember"), (9.6, 5, 2.4, 1.6, "coal"), (4, 7.4, 2, .9, "ember"), (6.4, 6.8, 3, 1.9, "coal"),
                                                                               (9.8, 8, 2, 1, "ember"), (4.4, 9.8, 2.4, 1.5, "coal"), (7.2, 10, 2, 1.1, "ember"), (9.4, 10.2, 2, 1.4, "coal"))],
-    "bomb": ball("bomb") + FUSE,
-    "ball": ball("ball"),
-    # a plate that shoots people away, in the way of +z
-    "pad": [((-6, 0, -6), (22, 1, 22), "night"), ((-5, 1, -5), (21, 1.6, 21), "coal")] + [((-6, .1, z), (-5.4, 1.5, z + 2), "yellow") for z in range(-6, 22, 4)] + [((21.4, .1, z), (22, 1.5, z + 2), "yellow") for z in range(-6, 22, 4)]
-           + [b for k in (-3, 4, 11) for i in range(6) for b in (((8 - (6 - i) * 1.6, 1.6, k + i), (8 - (6 - i) * 1.6 + 3, 2, k + i + 1), "cyan"), ((8 + (6 - i) * 1.6 - 3, 1.6, k + i), (8 + (6 - i) * 1.6, 2, k + i + 1), "cyan"))],
-    # where the Roof Run starts
-    "start": [((-6, 0, -6), (22, .5, 22), "night"), ((-5, .5, -5), (21, .8, 21), "leaf"), ((-4, .8, -4), (20, .9, 20), "green")]
-             + [((-4 + i * 4 + (j % 2) * 2, .9, 14 + j * 2), (-2 + i * 4 + (j % 2) * 2, 1, 16 + j * 2), "white") for j in range(2) for i in range(6)]
-             + [((8 - w, .9, 11 - i), (8 + w, 1, 12 - i), "white") for i, w in enumerate((2, 2, 2, 2, 2, 2, 6, 5, 4, 3, 2, 1))],
+    # where the Roof Run starts: a steel plate with lamps, and an arrow on green tread
+    "start": [((-6, 0, -6), (22, .6, 22), "night"), ((-5.4, .6, -5.4), (21.4, .9, 21.4), "coal"), ((-3.4, .9, -3.4), (19.4, 1.1, 19.4), "leaf"), ((-2.8, 1.1, -2.8), (18.8, 1.2, 18.8), "green")]
+             + [((x + (i % 2) * .8, 1.2, z), (x + (i % 2) * .8 + .7, 1.28, z + .25), "leaf") for i, z in enumerate(range(-2, 18, 2)) for x in range(-2, 18, 2)]
+             + [((-5 + i * 2.65, .9, z), (-3.7 + i * 2.65, .98, z + 1.4), "yellow") for z in (-5.1, 19.7) for i in range(10)] + mirror([((-5.1, .9, -2.4 + i * 2.65), (-3.7, .98, -1.1 + i * 2.65), "yellow") for i in range(8)])
+             + mirror([((-5.6, .6, z), (-2.8, 1.5, z + 2.8), "iron") for z in (-5.6, 18.8)]) + mirror([((-4.9, 1.5, z), (-3.5, 2.1, z + 1.4), "lit") for z in (-4.9, 19.5)])
+             + [((-1.6 + i * 1.6 + (j % 2) * .8, 1.28, 14.4 + j * 1.6), (-.8 + i * 1.6 + (j % 2) * .8, 1.36, 16 + j * 1.6), "white") for j in range(2) for i in range(12)]
+             + [((8 - w - .5, 1.28, 10.8 - i), (8 + w + .5, 1.4, 12.1 - i), "night") for i, w in enumerate((2, 2, 2, 2, 2, 2, 6, 5, 4, 3, 2, 1))]
+             + [((8 - w, 1.4, 11 - i), (8 + w, 1.62, 12 - i), "white") for i, w in enumerate((2, 2, 2, 2, 2, 2, 6, 5, 4, 3, 2, 1))],
     "pointer": [((8 - i - .5, i * 1.2, 6), (8 + i + .5, (i + 1) * 1.2, 10), "red") for i in range(6)] + [((1.6, 7.2, 5.4), (14.4, 9.4, 10.6), "gold")],
+    "lamps_on": wheel.lamps(True), "lamps_off": wheel.lamps(False),
+    # a post with an arm, a plate hangs on it
+    "post": [((5, 0, 5), (11, 1.2, 11), "night"), ((5.8, 1.2, 5.8), (10.2, 2.2, 10.2), "honey"), ((7, 2.2, 7), (9, 31, 9), "steel"), ((6.6, 12, 6.6), (9.4, 13.2, 9.4), "coal"), ((6.4, 24, 6.4), (9.6, 25.2, 9.6), "yellow"),
+             ((6.4, 30.6, 6.4), (9.6, 31.4, 9.6), "honey"), ((7.2, 31.4, 7.2), (8.8, 32, 8.8), "lit")],
+    **{name: boards.boxes(name)[0] for name in boards.BOARDS},
 }
 
 # made in Gennie: which model, which part of it, and how high its foot is there (a lid has its own foot). Fun.java has the same heights.
-MADE = {"cup": ("stats", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12)}
-DENSE = {"stage": 2, "crown": 2, "fire": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
+MADE = {"cup": ("stats", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12),
+        "bomb": ("bomb", None, 0), "ball": ("ball", None, 0), "pad": ("pad", None, 0), "stand": ("stand", None, 0)}
+DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "pointer": 2, "stage": 2, "crown": 2, "fire": 1.5, "lamps_on": 2, "lamps_off": 2, "board": 2, "board_top": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
 
-SLICES = [("250", "E8382F"), ("750", "F6F1E4"), ("1.5K", "2563BE"), ("500", "FFC62B"), ("5K", "8B4DE0"), ("250", "F6F1E4"), ("2.5K", "2B8A44"), ("1K", "FFC62B"), ("500", "E8382F"), ("10K", "23262E")]
-
-
-def wheel():
-    """Slice 0 is at the top, the others follow like a clock. Wheel.java has the same list."""
-    big, n = 512, len(SLICES)
-    im = Image.new("RGBA", (big, big))
-    d = ImageDraw.Draw(im)
-    d.ellipse([0, 0, big - 1, big - 1], fill=rgb("15171D") + (255,))
-    d.ellipse([8, 8, big - 9, big - 9], fill=rgb("E5A01E") + (255,))
-    d.ellipse([28, 28, big - 29, big - 29], fill=rgb("15171D") + (255,))
-    for i, (_, c) in enumerate(SLICES):
-        a = 360 / n * (i - .5) - 90
-        d.pieslice([36, 36, big - 37, big - 37], a, a + 360 / n, fill=rgb(c) + (255,), outline=rgb("15171D") + (255,), width=5)
-    font = ImageFont.truetype(str(FONT), 44)
-    for i, (t, c) in enumerate(SLICES):
-        part = Image.new("RGBA", (big, big))
-        light = c in ("F6F1E4", "FFC62B")
-        ImageDraw.Draw(part).text((46, big / 2), "$" + t, anchor="lm", font=font, fill=(rgb("15171D") if light else (255, 236, 150) if t == "10K" else (255, 255, 255)) + (255,),
-                                  stroke_width=0 if light else 4, stroke_fill=rgb("15171D"))
-        im.alpha_composite(part.rotate(-90 - 360 / n * i, Image.Resampling.BICUBIC))
-    for i in range(n * 2):
-        a = math.radians(360 / n * i / 2 + 180 / n)
-        x, y = big / 2 + math.sin(a) * 238, big / 2 - math.cos(a) * 238
-        d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=rgb("FFF6CF") + (255,))
-    d.ellipse([big / 2 - 58, big / 2 - 58, big / 2 + 58, big / 2 + 58], fill=rgb("15171D") + (255,))
-    d.ellipse([big / 2 - 50, big / 2 - 50, big / 2 + 50, big / 2 + 50], fill=rgb("FFC62B") + (255,))
-    d.regular_polygon((big / 2, big / 2, 34), 5, fill=rgb("15171D") + (255,))
-    im = im.resize((256, 256), Image.Resampling.LANCZOS)
-    im.putalpha(im.getchannel("A").point(lambda v: 255 if v > 127 else 0))
-    return im
+def face(name):
+    """The screen of a board. Its picture is not on the one with all the surfaces."""
+    if name not in boards.BOARDS:
+        return []
+    a, b = boards.boxes(name)[1]
+    boards.screen(name).save(A / f"textures/item/plaza/{name}.png")
+    return [{"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b], "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#1"}, "north": {"uv": [0, 0, .1, .1], "texture": "#1"}}}]
 
 
-def put(name, elements, texture):
-    (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{texture}", "particle": f"boomcity:item/plaza/{texture}"},
+def put(name, elements, texture, second=None):
+    more = {"1": f"boomcity:item/plaza/{second}"} if second else {}
+    (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/plaza/{texture}", **more, "particle": f"boomcity:item/plaza/{texture}"},
                                                                   "elements": elements}, separators=(",", ":")) + "\n", newline="\n")
 
 
 def main():
-    disc = A / "textures/item/plaza/wheel.png"
-    disc = wheel() if FONT.exists() else Image.open(disc).copy()      # without the font the wheel stays as it is
     for k in ("items", "models/item", "textures/item"):
         shutil.rmtree(A / k / "plaza", ignore_errors=True)
         (A / k / "plaza").mkdir(parents=True)
-    disc.save(A / "textures/item/plaza/wheel.png")
     atlas = Atlas({n: rgb(c) for n, c in COLORS.items()})
     keys = {}
     for name, boxes in MODELS.items():
@@ -196,13 +179,15 @@ def main():
     atlas.pack().save(A / "textures/item/plaza/surfaces.png")
     for name, boxes in MODELS.items():
         put(name, [{"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b], "faces": {s: {"uv": atlas.uv(keys[name, n, s]), "texture": "#0"} for s in SIDES}}
-                   for n, (a, b, _) in enumerate(boxes)], "surfaces")
+                   for n, (a, b, _) in enumerate(boxes)] + face(name), "surfaces", name if name in boards.BOARDS else None)
     for name, (made, group, foot) in MADE.items():
         texture = name.removesuffix("_lid")
         gennie.texture(made).save(A / f"textures/item/plaza/{texture}.png")
         put(name, gennie.rounded(gennie.down(gennie.boxes(made, group), foot)), texture)
-    (A / "models/item/plaza/wheel.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": "boomcity:item/plaza/wheel"}}) + "\n", newline="\n")
-    for name in [*MODELS, *MADE, "wheel"]:
+    for name, draw in wheel.PICTURES.items():
+        draw().save(A / f"textures/item/plaza/{name}.png")
+        (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
+    for name in [*MODELS, *MADE, *wheel.PICTURES]:
         (A / f"items/plaza/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
 
 
