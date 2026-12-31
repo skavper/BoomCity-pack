@@ -72,12 +72,13 @@ def main():
     print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 def shaders():
     menu=open(f'{HERE}/menu.glsl').read().replace('//CHANGELOG\n',open(f'{HERE}/../changelog/changelog.glsl').read()); m=json.load(open(f'{PACK}/pack.mcmeta')); have={e['directory']:e for e in m['overlays']['entries']}
+    menu=menu.replace('bool menuDraw(',open(f'{HERE}/../map/map.fsh.glsl').read()+'bool menuDraw(',1)
     for v in(2,3,4):
         s=open(f'{HERE}/text_26_{v}.fsh').read(); inc='#moj_import' if v==2 else '#include'
         gate='#if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)\n'
         if v<4: s=s.replace('\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)','\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n#define AFFECTED_BY_FOG_AND_LIGHT\n#endif\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)',1)
         a=s.index('void main()'); s=s[:a]+gate+f'{inc} <minecraft:globals.glsl>\n#endif\n'+menu+'\n'+s[a:]
-        b=s.index('if (color.a < 0.1)'); s=s[:b]+gate.rstrip()+'\n    vec4 drawn;\n    if (menuDraw(drawn)) {\n        color = drawn * ColorModulator;\n        if (color.a < 0.004) discard;\n    } else\n#endif\n    '+s[b:]
+        b=s.index('if (color.a < 0.1)'); s=s[:b]+gate.rstrip()+'\n    vec4 drawn;\n    if (mapDraw(drawn) || menuDraw(drawn)) {\n        color = drawn * ColorModulator;\n        if (color.a < 0.004) discard;\n    } else\n#endif\n    '+s[b:]
         d=f'{PACK}/boomlobby_26_{v}/assets/minecraft/shaders/core'; os.makedirs(d,exist_ok=True); open(f'{d}/text.fsh','w').write(s)
         f=f'boomweapons_26_{v}'; have[f'boomlobby_26_{v}']={**have[f],'directory':f'boomlobby_26_{v}'}
     m['overlays']['entries']=[have[k] for k in sorted(have)]; json.dump(m,open(f'{PACK}/pack.mcmeta','w'))
