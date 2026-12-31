@@ -56,6 +56,17 @@ bool isHidden(int mark, vec2 window) {
     for (int i = 0; i < 3; i++) if (all(greaterThanEqual(window + 0.01, SIZES[i]))) fits = i + 1;
     return mark == 8 || (mark < 4 ? mark != fits : mark - 4 == fits);
 }
+
+// The same with more windows, for the shop: #FDFDF0 to #FDFDFC, ShopPage.java.
+//   blue 240 + window: seen only in that window.  246 + window: seen in every other one.  252: never seen
+// Window 0 is smaller than the first of these. Keep them the same as SIZES in tools/shop/make.py of BoomCity-pack.
+const vec2 SHOP_SIZES[5] = vec2[5](vec2(420.0, 240.0), vec2(480.0, 264.0), vec2(620.0, 335.0), vec2(820.0, 425.0), vec2(980.0, 497.0));
+
+bool isShopHidden(int mark, vec2 window) {
+    int fits = 0;
+    for (int i = 0; i < 5; i++) if (all(greaterThanEqual(window + 0.01, SHOP_SIZES[i]))) fits = i + 1;
+    return mark == 12 || (mark < 6 ? mark != fits : mark - 6 == fits);
+}
 // ===== end of the list =====
 
 #if !defined(AFFECTED_BY_FOG_AND_LIGHT) || !defined(IS_GRAYSCALE)
@@ -203,6 +214,12 @@ void main() {
             // The page with these is 768 wide. When that is too wide for the window, the game puts it 10 from the left edge.
             if (c.b < 244) pos.x -= max(0.0, 394.0 - floor(window.x * 0.5));
             if (isHidden(c.b - 240, window)) pos.x -= 100000.0;
+        }
+        if (c.rg == ivec2(253, 253) && c.b >= 240 && c.b <= 252) {
+            textColor.rgb = vec3(1.0);
+            vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
+            if (c.b < 246) pos.x -= max(0.0, 394.0 - floor(window.x * 0.5));
+            if (isShopHidden(c.b - 240, window)) pos.x -= 100000.0;
         }
         // MONEY: the $1.00 popups of BoomVoxels. The blue is 10 + 28 * row + age in ticks, see Pop in BoomUI.java.
         if ((c.rg == ivec2(86, 255) || c.rg == ivec2(22, 63)) && c.b >= 10 && c.b < 94) {

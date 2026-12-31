@@ -1,0 +1,151 @@
+"""Makes the menu with the weapons, the quests and the store: pictures and fonts in the pack, and shop.json for BoomVoxels.   usage: python3 make.py ../boomcity
+The shader part is shop.glsl here. After a change there run tools/citymenu/make.py, which puts it in text.fsh. The things that turn come from gear.py."""
+import json,os,shutil,sys
+from PIL import Image,ImageDraw
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; sys.path.insert(0,f'{HERE}/../citymenu')
+from letters import PIXEL,TINY
+import make
+from make import DROP,mark,new,tiny
+A=f'{ROOT}/pack/assets/boomlobby'; FONT,TEX=f'{A}/font/shop',f'{A}/textures/font/shop'; REPO=sys.argv[1] if len(sys.argv)>1 else f'{ROOT}/../boomcity'
+make.KINDS.update(shop=40,shoptab=41,box=42,city=43,stat=44,button=45,part=46,quest=47,item=48,start=49,gear=50)
+W,H=400,179
+# How much bigger than 1, and how big a window has to be for it, in interface pixels. The first one is for windows that are nearly square. SHOP_SIZES in text.vsh has the
+# same numbers. old: which size the changelog and the city menu have there.
+SIZES={'t':(.8,320,240,0),'s':(1,420,240,0),'b':(1.15,480,264,0),'m':(1.5,620,335,1),'l':(2,820,425,2),'h':(2.4,980,497,3)}
+LETTER={'t':.8,'s':1,'b':1,'m':1.5,'l':2,'h':2}         # how big the letters are. Whole numbers are the sharpest
+# The weapons in the order of the shop: Arm.java. A new one goes in here, in gear.py and in tools/menus.
+GUNS=('starter','grenade','rocket','drum','mortar','quad','missile','guided','cluster','inferno','drill','swarm','titan','rail'); BOMBS=('dynamite','big_bomb'); HAMMERS=('basic_hammer','hammer','wrecker','mega_hammer')
+CARDS=((39,41),(100,62),(203,62))                       # the three shapes in SHOP_CARD
+TABS=(('Guns','rocket'),('Bombs','big_bomb'),('Hammers','hammer'),('Quests','plan'),('Store','crate'))
+# The first page, for everybody once: the button for each size is in another place, and the one that was clicked tells the size. For each size: from where to where it is high,
+# and how big. The text is 768 wide, and in smaller windows it starts 10 from the left edge, so the button is somewhere between two places: start() says which.
+START={'s':(9,36,1),'b':(36,63,1),'h':(63,99,1.25),'m':(99,135,1.25),'l':(135,171,1.25),'t':(135,171,.8)}
+NONE=(9,36,60,200)                                      # for games that skip our shaders: high from, to, left, right
+def start():
+    out={'none':NONE}
+    for n,(y0,y1,z) in START.items():
+        mid=lambda w:min(w//2-10,384); out[n]=(y0,y1,round(mid(SIZES[n][1])+10*z),round((mid(420) if n=='t' else 384)+140*z))
+    for a,p in out.items():
+        for b,q in out.items(): assert a==b or p[1]<=q[0] or q[1]<=p[0] or p[3]<=q[2] or q[3]<=p[2],(a,b,p,q)
+    return out
+EXTRA='''/ ....# ....# ...#. ..#.. .#... #.... #.... .....
+: . # . . . # . .
++ ..... ..#.. ..#.. ##### ..#.. ..#.. ..... .....
+- ..... ..... ..... ##### ..... ..... ..... .....
+> #... .#.. ..#. ...# ..#. .#.. #... ....
+< ...# ..#. .#.. #... .#.. ..#. ...# ....
+! # # # # # . # .
+? .###. #...# ....# ...#. ..#.. ..... ..#.. .....
+' # # . . . . . .
+( ..# .#. #.. #.. #.. .#. ..# ...
+) #.. .#. ..# ..# ..# .#. #.. ...
+& ..#.. .#.#. ..#.. .##.# #.##. #..#. .##.# .....
+£ ..##. .#..# .#... ####. .#... .#... ##### .....'''
+EXTRA_TINY=''', . . . . # #
+/ ...# ..#. ..#. .#.. #...
+: . # . # .
++ ... .#. ### .#. ...
+- ... ... ### ... ...
+> #.. .#. ..# .#. #..
+< ..# .#. #.. .#. ..#
+! # # # . #
+? ##. ..# .#. ... .#.
+. . . . . #
+$ .#### #.#.. .###. ..#.# ####.
+£ .##. .#.. ###. .#.. ####
+' # # . . .'''
+EXTRA=dict((l[0],l[2:].split()) for l in EXTRA.split('\n')); PIXEL={**PIXEL,**EXTRA}; TINY={**TINY,**{l[0]:l[2:].split() for l in EXTRA_TINY.split('\n')}}
+CELL,ROWS=40,range(-27,12)                              # letters have a lot of room below them, so a text can be drawn from a line further down, and lies on top. ROWS: how far from it
+hx=lambda s,a=255:(*(int(s[i:i+2],16) for i in(0,2,4)),a)
+def sized(im,w,h): im.putpixel((252,255),(w%256,w//256,h,255)); return im
+def gear(name,place=0,shape=0,kind=0):
+    """place: how late it comes. kind: the colour of its page. They stand where the other pictures have them, but the colour is in the pixel for the size."""
+    im=Image.open(f'{HERE}/gear/{name}.png').convert('RGBA'); mark(im,'gear',place,kind,b=shape); return im
+def sheet(name,letters,high):
+    """All letters in one picture, 16 in a row."""
+    keys=sorted(letters); w=max(len(r[0]) for r in letters.values()); rows=-(-len(keys)//16); im=Image.new('RGBA',(16*w,rows*CELL),(255,255,255,0))
+    for n,c in enumerate(keys):
+        for j,l in enumerate(letters[c]):
+            for i,q in enumerate(l):
+                if q=='#': im.putpixel((n%16*w+i,n//16*CELL+j),(255,255,255,255))
+    im.save(f'{TEX}/{name}.png',optimize=True); return keys,rows
+def flat(w,h,f,u=2):
+    im=Image.new('RGBA',(w*u,h*u)); d=ImageDraw.Draw(im); f(lambda x,y,a,b,c:d.rectangle((x*u,y*u,(x+a)*u-1,(y+b)*u-1),c)); return im
+def fit(r):
+    r(0,0,46,12,hx('1e1e1f')); r(1,1,44,10,hx('ffe58c')); r(1,9,44,2,hx('b4740f')); r(2,2,42,7,hx('ffc42b'))
+def words(im,s,x,y,c,u=2,z=1):
+    for ch in s:
+        if ch==' ': x+=3*z; continue
+        for j,l in enumerate(TINY[ch.upper()]):
+            for i,q in enumerate(l):
+                if q=='#': im.paste(c,(round((x+i*z)*u),round((y+j*z)*u),round((x+i*z+z)*u),round((y+j*z+z)*u)))
+        x+=(len(TINY[ch.upper()][0])+1)*z
+    return im
+def news(r):
+    r(0,0,14,12,hx('1e1e1f')); r(1,1,12,10,hx('6d6d6e')); r(2,2,10,7,hx('d0d1d4')); r(1,9,12,2,hx('313233'))
+    for i,c in enumerate(('6cc349','ffc42b','4e9bff')): r(3,3+2*i,1,1,hx(c)); r(5,3+2*i,6-i%2,1,hx('1e1e1f'))
+def main():
+    for d in(FONT,TEX): shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
+    pictures={}; todo=[]; cards={}                       # todo: name, picture, corner on the page, how high, line of text (what is on top is on a later line)
+    def add(name,im,x,y,u,line,of=None): pictures.setdefault(of or name,im); todo.append((name,of or name,x,y,u,line))
+    im=new(); w=tiny(im,'BoomCity'); add('page',sized(mark(im,'shop',unit=424,b=w),W,H),-12,-12,424,0)
+    step=77.25
+    for i,(n,g) in enumerate(TABS):
+        im=new(); w=tiny(im,n); add(f'tab_{i}',sized(mark(im,'shoptab',i,unit=80,b=w),75,22),7+step*i,17,80,1)
+    # the weapons: a card in the list, and the same picture on the stage
+    where={}
+    for i,n in enumerate(GUNS): where[n]=(8+41*(i%5),47+43*(i//5),0,i,0)
+    for i,n in enumerate(BOMBS): where[n]=(8,47+65*i,2,2*i,1)
+    for i,n in enumerate(HAMMERS): where[n]=(8+103*(i%2),47+65*(i//2),1,i,2)
+    for n,(x,y,shape,place,kind) in where.items():
+        w,h=CARDS[shape]; pictures[f'gear_{n}']=gear('rocket' if n=='missile' else n,place,shape,kind); cards[n]=[x,y,w,h]
+        add(f'card_{n}',None,x-2,y-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}')
+    for n in('plan','crate','coin','jet'): pictures[f'gear_{n}']=gear(n,0,0,4)
+    for i,(_,g) in enumerate(TABS): add(f'icon_{i}',None,9+step*i,18,24,3,f'gear_{g}')
+    add('city',sized(mark(new(),'city',unit=180),178,64),213,46,180,1)
+    for i in range(3): add(f'stat_{i}',sized(mark(new(),'stat',i,unit=180),178,12),213,113+13*i,180,2)
+    def button(name,x,y,w,h): add(name,sized(mark(new(),'button',unit=w+2),w,h),x-1,y-1,w+2,4,f'button_{w}_{h}')
+    button('buy',214,154,178,20)
+    # the quests and the store: parts on the left, and what is in them
+    for i,y in enumerate((47,86,125)):
+        for c in(3,4): add(f'part_{c}_{i}',sized(mark(new(),'part',c,unit=102),100,36),7,y-1,102,2,f'part_{c}')
+    add('blocks',sized(mark(new(),'box',unit=102),100,49),7,124,102,1)
+    icons=('rocket','hammer','dynamite','big_bomb','coin'); rows=(47,79,112,144)
+    for i,y in enumerate(rows):
+        for c in range(4): add(f'quest_{c}_{i}',sized(mark(new(),'quest',i,unit=283,b=c),281,30),110,y-1,283,2)
+        for g in icons: add(f'do_{g}_{i}',None,116,y+1,28,3,f'gear_{g}')
+    for i in range(6):
+        x,y=111+94.5*(i%3),47+65*(i//3)
+        for c in range(3): add(f'item_{c}_{i}',sized(mark(new(),'item',i,unit=94,b=c),92,62),x-1,y-1,94,2,f'item_{c}')
+        button(f'get_{i}',x+4,y+43,84,15)
+        for g in('rocket','missile','quad','hammer','dynamite','big_bomb'):
+            for j,(dx,dy,u) in enumerate(((46,26,36),(33,22,26),(60,31,26),(46,20,24),(28,32,24),(64,32,24))): add(f'pic_{g}_{i}_{j}',None,x+dx-u/2,y+dy-u/2,u,3,f'gear_{g}')
+    add('city_wide',sized(mark(new(),'city',unit=283),281,62),110,111,283,1); add('jet_wide',None,110,111,283,3,'gear_jet'); button('get_wide',118,152,86,17)
+    add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
+    im=flat(46,12,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,12,2); add('news',flat(14,12,news),5,2,12,1)
+    im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
+    im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))]); pictures['start_none']=words(im,'Open',50,7,hx('ffffff'),2,2.5)
+    for n in {'start','start_none',*(t[1] for t in todo)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
+    sizes={}
+    for size,(k,*_,old) in SIZES.items():
+        out=[]; info={}; code=0xE000; lines=int(((DROP(k)+184*k+.01)-8)//9)
+        for n,f,x,y,u,line in todo:
+            im=pictures[f]; high=round(u*k); top=round(y*k)+DROP(k)-4; info[n]=[code,round(x*k),line,int(.5+high*im.width/im.height)+1]
+            out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':7-(top-9*line),'chars':[chr(code)]}); code+=1
+        json.dump({'providers':out},open(f'{FONT}/{size}.json','w'),separators=(',',':'))
+        sizes[size]={'k':k,'drop':DROP(k),'lines':lines,'old':old,'letter':LETTER[size],'pieces':info}
+    out=[]; info={}
+    for i,(n,(y0,y1,z)) in enumerate([*START.items(),('none',(*NONE[:2],1))]):
+        f='start_none' if n=='none' else 'start'; high=26 if n=='none' else round(304*z); mid=(y0+y1)/2; top=round(mid-13 if n=='none' else mid-25*z)-4; line=1 if n=='none' else 0
+        info[n]=[0xE000+i,NONE[2] if n=='none' else round(384-152*z),line,(140 if n=='none' else high)+1]; out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':7-(top-9*line),'chars':[chr(0xE000+i)]})
+    json.dump({'providers':out},open(f'{FONT}/start.json','w'),separators=(',',':'))
+    letters={}; back={chr((0xF800 if i<0 else 0xF820)+abs(i)):i for i in range(-9,10) if i}
+    for name,al,high in(('pixel',PIXEL,8),('tiny',TINY,5)):
+        keys,rows=sheet(name,al,high); letters[name]={'keys':''.join(keys),'wide':[len(al[c][0]) for c in keys]}
+        for z in sorted({round(l*m,2) for l in LETTER.values() for m in((1,1.5) if name=='pixel' else(1,1.5,2))}):
+            big=round(CELL*z); p=[]
+            for o in ROWS: p.append({'type':'bitmap','file':f'boomlobby:font/shop/{name}.png','height':big,'ascent':7-o,'chars':[''.join(chr(0xE000+(o-ROWS[0])*128+r*16+c) if r*16+c<len(keys) else '\0' for c in range(16)) for r in range(rows)]})
+            json.dump({'providers':[{'type':'space','advances':back},*p]},open(f'{FONT}/{name}_{round(z*20)}.json','w'),separators=(',',':'))
+    json.dump({'cards':cards,'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
+    print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
+if __name__=='__main__': main()
