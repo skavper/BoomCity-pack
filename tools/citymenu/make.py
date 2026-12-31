@@ -7,6 +7,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); PACK=f'{HERE}/../../pack'; REPO
 A=f'{PACK}/assets/boomlobby'; FONT,TEX=f'{A}/font/citymenu',f'{A}/textures/font/citymenu'
 # name: houses, blocks. From cities/Main.java with seed 7; every match has another city, so they say about
 CITIES=(('small','20','110K'),('medium','50','220K'),('large','100','450K'),('mega','250','950K'),('ultra','470','1.8M'))
+DROP=lambda k:round(5*k-1)                 # everything is this many pixels lower, because the game cuts off what is above the page
 KINDS={'page':1,'hero':2,'info':3,'tab':4,'city':5,'chip':6,'play':7,'wave':8}
 SIZES={'s':1,'m':1.5,'l':2,'h':2.4}        # as in tools/menus
 SKULL=('.###.','#####','#.#.#','#####','.###.','.#.#.')
@@ -49,9 +50,9 @@ def main():
     im=new(); [block(im,c[0].upper(),0,8*i) for i,c in enumerate(CITIES)]; block(im,'x',50,0,{'x':' '.join(SKULL)}); todo.append(('hero',mark(im,'hero',unit=306),7,27,306,1))
     for i,(n,houses,blocks) in enumerate(CITIES):
         for l,level in enumerate(levels):
-            im=Image.new('RGBA',(256,256),(255,255,255,0)); words(im,f'{houses} houses',0,7.6,7.5,700,(255,255,255,255),104); words(im,f'{blocks} blocks to break',0,17,7,500,(208,209,212,255),104)
-            words(im,f"${money(float(worlds[i]['prize'])*float(level['prize']))}",104-1-ImageFont.truetype(f'{HERE}/font/NotoSans-700.ttf',7.5*256/104).getlength(f"${money(float(worlds[i]['prize'])*float(level['prize']))}")*104/256,-0+7.6,7.5,700,(255,225,117,255),104)
-            todo.append((f'info_{i}_{l}',mark(im,'info',i,unit=104),16,80,104,5))
+            im=Image.new('RGBA',(256,256),(255,255,255,0)); words(im,f'{houses} houses',0,7.6,7.5,700,(255,255,255,255),98); words(im,f'{blocks} blocks to break',0,17,7,500,(208,209,212,255),98)
+            words(im,f"${money(float(worlds[i]['prize'])*float(level['prize']))}",98-1-ImageFont.truetype(f'{HERE}/font/NotoSans-700.ttf',7.5*256/98).getlength(f"${money(float(worlds[i]['prize'])*float(level['prize']))}")*98/256,-0+7.6,7.5,700,(255,225,117,255),98)
+            todo.append((f'info_{i}_{l}',mark(im,'info',i,unit=98),23,80,98,5))
         im=new(); w=block(im,n.upper(),0,0); todo.append((f'tab_{i}',mark(im,'tab',i,unit=62,b=w),7+61.25*i,115,62,1))
         for f in range(48): todo.append((f'city_{i}_{f}',mark(Image.open(f'{HERE}/cities/{n}_{f}.png'),'city',i,f,152),132,11,152,3))
         todo.append((f'small_{i}',f'city_{i}_6',8.5+61.25*i,104.5,58,3))
@@ -69,11 +70,11 @@ def main():
     for size,k in SIZES.items():
         out=[]; info={}; code=0xE000
         for n,im,x,y,u,line in todo:
-            high=round(u*k); top=round(y*k)-4; info[n]=[code,round(x*k),line,high+1]
+            high=round(u*k); top=round(y*k)+DROP(k)-4; info[n]=[code,round(x*k),line,high+1]
             out.append({'type':'bitmap','file':f"boomlobby:font/citymenu/{im if isinstance(im,str) else n}.png",'height':high,'ascent':7-(top-9*line),'chars':[chr(code)]}); code+=1
         # One string has all pictures of a city: after each one a step back.
         out.append({'type':'space','advances':{'<':-info['city_0_0'][3]}}); json.dump({'providers':out},open(f'{FONT}/{size}.json','w'),separators=(',',':')); meta[size]=info
-    json.dump({'cities':[c[0] for c in CITIES],'levels':[l['id'] for l in levels],'pieces':meta},open(f'{REPO}/voxels/src/main/resources/city_menu.json','w'),separators=(',',':'))
+    json.dump({'cities':[c[0] for c in CITIES],'drop':{s:DROP(k)/k for s,k in SIZES.items()},'pieces':meta},open(f'{REPO}/voxels/src/main/resources/city_menu.json','w'),separators=(',',':'))
     shaders()
     print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 def shaders():

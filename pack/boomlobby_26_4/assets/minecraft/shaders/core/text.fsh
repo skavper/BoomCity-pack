@@ -79,19 +79,20 @@ float menuFar(vec2 at) { // how far away, from the half sized map below the pict
     int n = g.y * 112 + g.x;
     return 1.3 + texelFetch(Sampler0, ivec2(n & 255, 213 + (n >> 8)), 0).r * 1.85;
 }
-vec2 menuTurn(vec2 to, int city, float pictures) {
+vec3 menuTurn(vec2 to, int city, float pictures) { // z: how sure it is, from 0 to 1. At the edge of a house the place behind it may be in no picture
     float high = city == 0 ? 0.85125 : city == 1 ? 0.94917 : city == 2 ? 0.99188 : city == 3 ? 1.00958 : 1.01219; // TALL
     vec2 tilt = normalize(vec2(1.95, high)); // cos and sin of how far the camera looks down
     float a = -pictures * 0.1308997, ca = cos(a), sa = sin(a);
     const float K = 0.3541186; // tan of half of 39 degrees
-    vec2 aim = vec2(to.x / 128.0 - 1.0, (106.5 - to.y) / 128.0) * K, from = aim;
+    vec2 aim = vec2(to.x / 128.0 - 1.0, (106.5 - to.y) / 128.0) * K, from = aim, move;
     for (int k = 0; k < 3; k++) {
         float d = menuFar(vec2(from.x / K + 1.0, 0.83203125 - from.y / K) * 128.0);
         vec3 p = vec3(d * from.x, high + d * (from.y * tilt.x - tilt.y), d * (tilt.x + from.y * tilt.y) - 1.95);
         vec2 v = vec2(p.y - high, p.z * ca - p.x * sa + 1.95);
-        from += aim - vec2(p.x * ca + p.z * sa, v.x * tilt.x + v.y * tilt.y) / (v.y * tilt.x - v.x * tilt.y);
+        move = aim - vec2(p.x * ca + p.z * sa, v.x * tilt.x + v.y * tilt.y) / (v.y * tilt.x - v.x * tilt.y);
+        from += move;
     }
-    return vec2(from.x / K + 1.0, 0.83203125 - from.y / K) * 128.0;
+    return vec3(vec2(from.x / K + 1.0, 0.83203125 - from.y / K) * 128.0, clamp(4.0 - length(move) * 128.0 / K, 0.0, 1.0));
 }
 // How deep a button is pressed, from 0 to 1.
 float menuPress(float s, bool me) {
@@ -220,11 +221,11 @@ bool menuDraw(out vec4 color) {
     }
     if (what.r == 5) { // one of 48 pictures of a turning city. Two are seen: this one, and the next one that slowly comes
         float n = float(what.b), a = 1.0, turn;
-        vec2 at, grow1;
+        vec2 at;
         if (small) { // one picture that swings a little. q 0, 0 is 0.5 right of and 13.5 above the corner of the tab
             if (texel.y > 213.0) return true;
             float on = i == sel ? e : i == old ? 1.0 - e : 0.0, down = floor(menuPress(s, clicked == i) * 3.0 + 0.5), lift = floor(on * 2.0 + 0.5);
-            at = q + vec2(0.5, -13.5);
+            at = q * 58.0 / 152.0 + vec2(0.5, -13.5); // the picture is one of the big ones, so it says 152
             if (!menuIn(at - vec2(3.0, 3.0 + down - lift), vec2(0.0), vec2(53.0, 16.0))) return true;
             come = opens ? menuOut((s - 0.16 - 0.03 * float(i)) / 0.25) : 1.0;
             float w = 50.0 + 6.0 * on;
@@ -236,7 +237,7 @@ bool menuDraw(out vec4 color) {
             turn = now - n;
             if (turn < -24.0) turn += 48.0;
             if (turn < -1.0 || turn >= 1.0 || (i != sel && (i != old || s > 0.3))) return true;
-            if (turn < 0.0) a = 1.0 + turn;
+            a = turn < 0.0 ? clamp((0.75 + turn) * 3.0, 0.0, 1.0) : clamp((0.92 - turn) * 3.6, 0.0, 1.0); // one of both is always whole
             at = q + vec2(132.0, 11.0);
             if (!menuIn(at, vec2(8.0, 28.0), vec2(304.0, 84.0))) return true;
             float w = 152.0, up = sin(t * 1.6) * 1.5;
@@ -246,8 +247,9 @@ bool menuDraw(out vec4 color) {
             step1 *= 152.0 / w;
         }
         if (texel.x < 0.0 || texel.y < 0.0 || texel.x > 256.0 || texel.y > 213.0) return true;
-        vec4 c = menuPicture(menuTurn(texel, i, turn), 213.0, step1);
-        if (c.a > 0.0) color = vec4(c.rgb / c.a, smoothstep(0.3, 0.7, c.a) * a * come);
+        vec3 from = menuTurn(texel, i, turn);
+        vec4 c = menuPicture(from.xy, 213.0, step1);
+        if (c.a > 0.0) color = vec4(c.rgb / c.a, smoothstep(0.3, 0.7, c.a) * a * come * from.z);
         return true;
     }
     if (what.r == 6 || what.r == 7) { // 6 the grey buttons for how hard and how many, 7 play. q 1, 1 is the corner
