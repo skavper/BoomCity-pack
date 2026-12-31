@@ -74,8 +74,8 @@ MODELS = {
     "players_off": person("mist", "dusk", "fog", "dusk", "soot"),
 }
 DISPLAY = {"gui": {"rotation": [22, -28, 0], "translation": [0, 0, 0], "scale": [.95, .95, .95]},
-           "firstperson_righthand": {"rotation": [4, -24, 0], "translation": [.5, 2.2, 0], "scale": [.38, .38, .38]},
-           "firstperson_lefthand": {"rotation": [4, -24, 0], "translation": [.5, 2.2, 0], "scale": [.38, .38, .38]},
+           "firstperson_righthand": {"rotation": [4, -24, 0], "translation": [.5, 3.9, 0], "scale": [.28, .28, .28]},
+           "firstperson_lefthand": {"rotation": [4, -24, 0], "translation": [.5, 3.9, 0], "scale": [.28, .28, .28]},
            "thirdperson_righthand": {"rotation": [70, 0, 0], "translation": [0, 2.5, 1.5], "scale": [.4, .4, .4]},
            "thirdperson_lefthand": {"rotation": [70, 0, 0], "translation": [0, 2.5, 1.5], "scale": [.4, .4, .4]},
            "ground": {"translation": [0, 3, 0], "scale": [.5, .5, .5]}, "fixed": {"rotation": [0, 180, 0], "scale": [.8, .8, .8]}}
@@ -112,8 +112,8 @@ def models():
             out.append({"from": [round(v, 3) for v in a], "to": [round(v, 3) for v in b],
                         "faces": {s: {"uv": uv, "texture": "#0"} for s in ("north", "south", "east", "west", "up", "down")}})
         (A / f"models/item/lobby/{name}.json").write_text(json.dumps(
-            {"textures": {"0": "boomcity:item/lobby/colors", "particle": "boomcity:item/lobby/colors"}, "elements": out, "display": DISPLAY}, separators=(",", ":")) + "\n")
-        (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}) + "\n")
+            {"textures": {"0": "boomcity:item/lobby/colors", "particle": "boomcity:item/lobby/colors"}, "elements": out, "display": DISPLAY}, separators=(",", ":")) + "\n", newline="\n")
+        (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}) + "\n", newline="\n")
 
 
 def icon(name, size):
@@ -211,7 +211,7 @@ def bar():
     letters = dict(normal[-1])
     letters["ascent"] = up(LOW + HIGH + NAME)
     providers.append(letters)
-    (A / "font/hud/lobby.json").write_text(json.dumps({"providers": providers}, separators=(",", ":")) + "\n")
+    (A / "font/hud/lobby.json").write_text(json.dumps({"providers": providers}, separators=(",", ":")) + "\n", newline="\n")
     return pics
 
 
