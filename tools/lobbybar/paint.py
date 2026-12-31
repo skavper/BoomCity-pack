@@ -1,9 +1,9 @@
 """Paints the plain boxes of props.py: every side gets worn metal, marble, cloth or paint with lit edges, scratches and rivets.
 One pixel is one unit, 16 for a block, like in the models of Gennie. The same box always gets the same picture."""
-import math, random
+import random
 from PIL import Image
 
-METAL = {"yellow", "amber", "gold", "honey", "sun", "steel", "light", "silver", "chrome", "frost", "bronze", "copper", "peach"}
+METAL = {"iron", "yellow", "amber", "gold", "honey", "sun", "steel", "light", "silver", "chrome", "frost", "bronze", "copper", "peach"}
 IRON = {"black", "coal", "night", "soot"}
 STONE = {"marble", "shade"}
 CLOTH = {"carpet", "wine"}
@@ -85,48 +85,6 @@ def paint(rgb, color, side, w, h, kind):
     return im
 
 
-def balls(look, x, y, z, r):
-    """The colour of a point on a ball, seen from its middle. It is painted through and through, so the boxes of a ball fit together."""
-    rnd = random.Random(f"{look} {x:.1f} {y:.1f} {z:.1f}")
-    far = math.sqrt(x * x + y * y + z * z) or 1
-    around = math.atan2(x, z)
-    glint = max(0, (-.42 * x + .72 * y + .55 * z) / far) ** 14
-    k = 1 + .16 * y / r + .75 * glint + rnd.choice((-.05, 0, 0, .04))
-    band = abs(y) / r
-    if look == "ball":
-        color, seam = (42, 45, 54), (.40, .52)
-        if band < .27:                              # warning stripes all around
-            color = (242, 185, 53) if (around * r + y * 1.0) % (math.pi * r / 4) < math.pi * r / 8 else (32, 34, 42)
-        elif band < .40:
-            color = (140, 151, 168)
-            k += .3 if round(around * r) % 4 == 0 and .29 < band < .4 else -.08
-    else:
-        color, seam = (242, 185, 53), (.30, .42)
-        if band < .30:                              # a darker belt with rivets
-            color = (201, 138, 28)
-            k += .5 if round(around * r) % 5 == 0 and band < .09 else 0
-    if seam[0] <= band < seam[1]:
-        k -= .22
-    elif band >= seam[1] and min(abs(math.sin(around * 1.5)) * math.hypot(x, z), 9) < .55:
-        k -= .2                                     # the plates that it is made of
-    if rnd.random() < .035:
-        k += rnd.choice((-.2, .22))
-    return mixed(color, round(min(1.9, max(.35, k)) * 14) / 14) + (255,)
-
-
-def round_side(look, side, a, b):
-    """One side of a box of a ball: every pixel is where it is in the ball. The middle of all balls is 8, 8, 8 here."""
-    w, h = (round(v) for v in size(a, b, side))
-    im = Image.new("RGBA", (w, h))
-    for v in range(h):
-        for u in range(w):
-            x, z, y = a[0] + u + .5, a[2] + u + .5, b[1] - v - .5
-            at = {"north": (b[0] - u - .5, y, a[2]), "south": (x, y, b[2]), "west": (a[0], y, z), "east": (b[0], y, b[2] - u - .5),
-                  "up": (x, b[1], a[2] + v + .5), "down": (x, a[1], b[2] - v - .5)}[side]
-            im.putpixel((u, v), balls(look, *(q - 8 for q in at), 8))
-    return im
-
-
 class Atlas:
     """All sides on one picture. Equal ones are there once, and each has a border of its own colour against bleeding."""
 
@@ -134,10 +92,6 @@ class Atlas:
         self.colors, self.faces, self.at = colors, {}, {}
 
     def side(self, color, a, b, side, dense, n):
-        if color not in self.colors:
-            key = (color, side, *(round(v) for v in size(a, b, side)), (a, b))
-            self.faces[key] = None
-            return key
         w, h = (max(1, min(120, round(v * dense))) for v in size(a, b, side))
         key = (color, side if side in ("up", "down") else "wall", w, h, n % 4 if w * h > 40 else 0)
         self.faces.setdefault(key, None)
@@ -146,7 +100,7 @@ class Atlas:
     def pack(self):
         for key in self.faces:
             color, side, w, h, kind = key
-            self.faces[key] = paint(self.colors[color], color, side, w, h, kind) if color in self.colors else round_side(color, side, *kind)
+            self.faces[key] = paint(self.colors[color], color, side, w, h, kind)
         order = sorted(self.faces, key=lambda q: (-q[3], -q[2], str(q)))
         self.size = 64
         while not self.place(order):
