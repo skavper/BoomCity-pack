@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"boomheist:block/shelf_gold"},"facing=east":{"model":"boomheist:block/shelf_gold","y":90},"facing=south":{"model":"boomheist:block/shelf_gold","y":180},"facing=west":{"model":"boomheist:block/shelf_gold","y":270}}}
