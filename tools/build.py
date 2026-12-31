@@ -16,5 +16,5 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         info = zipfile.ZipInfo(f, (2026, 1, 1, 0, 0, 0)); info.compress_type = zipfile.ZIP_DEFLATED; info.create_system = 3
         z.writestr(info, open(os.path.join(pack, f), 'rb').read(), compresslevel=9)
 sha = hashlib.sha1(open(out, 'rb').read()).hexdigest()
-open(os.path.join(root, 'BoomCity-pack.sha1'), 'w').write(sha + '\n')
+open(os.path.join(root, 'BoomCity-pack.sha1'), 'w', newline='\n').write(sha + '\n')
 print(len(files), 'files,', os.path.getsize(out) // 1024, 'KB, sha1', sha)
