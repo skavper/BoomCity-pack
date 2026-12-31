@@ -74,8 +74,8 @@ MODELS = {
     "players_off": person("mist", "dusk", "fog", "dusk", "soot"),
 }
 DISPLAY = {"gui": {"rotation": [22, -28, 0], "translation": [0, 0, 0], "scale": [.95, .95, .95]},
-           "firstperson_righthand": {"rotation": [4, -24, 0], "translation": [.5, 3.9, 0], "scale": [.28, .28, .28]},
-           "firstperson_lefthand": {"rotation": [4, -24, 0], "translation": [.5, 3.9, 0], "scale": [.28, .28, .28]},
+           "firstperson_righthand": {"rotation": [4, -24, 0], "translation": [1.4, 3.4, 0], "scale": [.2, .2, .2]},
+           "firstperson_lefthand": {"rotation": [4, -24, 0], "translation": [1.4, 3.4, 0], "scale": [.2, .2, .2]},
            "thirdperson_righthand": {"rotation": [70, 0, 0], "translation": [0, 2.5, 1.5], "scale": [.4, .4, .4]},
            "thirdperson_lefthand": {"rotation": [70, 0, 0], "translation": [0, 2.5, 1.5], "scale": [.4, .4, .4]},
            "ground": {"translation": [0, 3, 0], "scale": [.5, .5, .5]}, "fixed": {"rotation": [0, 180, 0], "scale": [.8, .8, .8]}}
