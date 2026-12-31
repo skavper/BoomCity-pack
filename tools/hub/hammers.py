@@ -4,8 +4,8 @@ y goes up along the handle, x is where the hammer hits, and 24 24 is the middle 
 import json,os
 import numpy as np
 from PIL import Image
-import hub
-from hub import M,mat,hx,T
+import boxes as hub
+from boxes import M,mat,hx,T
 A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../pack/assets/boomcity')
 hub.MAT.clear(); hub.models.clear(); hub.atlas[...,:3]=0
 def grain(a): a[:,::3]*=.86; a[:,1::7]*=1.1
