@@ -6,9 +6,9 @@ Minecraft's own: the fonts point at the game's ascii.png, so there is no copy of
 tools/hud/hud.py: see-through black with round corners, gold for what is chosen, small icons.
 
 How a menu works: a dialog is lines of text 9 pixels apart, and every picture is a letter of a font. All coordinates here are for the
-smallest size, 320 x 188. The other sizes are 1.5 and 2 times that. A line's letters have no fixed order, so what lies on top goes on a
+smallest size, 320 x 188. The other sizes are 1.5, 2 and 2.4 times that. A line's letters have no fixed order, so what lies on top goes on a
 later line: layer 0 (background) on the first line, 1 (boxes), 2 (pictures, buttons) and 3 (text) on lines below. So layer 1 starts at
-y 31, layer 2 at 22, text at 13. Nothing over 256 x 256."""
+y 31, layer 2 at 22, text at 13. Layer 4 is for a picture at the very top, and 5 for a whole page on top of another. Nothing over 256 x 256."""
 import json,math,os,shutil,sys
 import numpy as np
 from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageEnhance
@@ -23,9 +23,15 @@ JET=('warjet:item/jet/far',[20,125,0])
 STORE={'every_weapon':('rocket','big_bomb','dynamite'),'guns':('rocket','missile'),'bombs':('dynamite','big_bomb'),'starter':('hammer','big_bomb'),
  'boom':('big_bomb','rocket','dynamite'),'coins_1':(2,1),'coins_2':(3,2),'coins_3':(5,4,3,2,1),'coins_4':(6,5,4,3,2)}
 # size: how much bigger, lines of text. The page is as big as the text block of the dialog: 320 * k wide, 9 * lines + 8 high.
-SIZES={'s':(1,20),'m':(1.5,31),'l':(2,41)}
+SIZES={'s':(1,20),'m':(1.5,31),'l':(2,41),'h':(2.4,49)}
 # text style: how many times as big as Minecraft's normal letters, which have capitals of 7.
 STYLES={'sm':1,'md':1,'lg':2,'xl':2,'sm_ink':1,'md_ink':1}
+# Most words are written by the plugin. These letters are for the few in pictures that text.vsh hides: rows from the top of a capital, own drawings.
+OWN={'B':'1111. 1...1 1...1 1111. 1...1 1...1 1111.','C':'.111. 1...1 1.... 1.... 1.... 1...1 .111.','G':'.111. 1...1 1.... 1.111 1...1 1...1 .111.','O':'.111. 1...1 1...1 1...1 1...1 1...1 .111.',
+ 'R':'1111. 1...1 1...1 1111. 1.1.. 1..1. 1...1','S':'.1111 1.... 1.... .111. ....1 ....1 1111.','a':'..... ..... .111. ....1 .1111 1...1 .1111','d':'....1 ....1 .1111 1...1 1...1 1...1 .1111','e':'..... ..... .111. 1...1 11111 1.... .1111',
+ 'h':'1.... 1.... 1111. 1...1 1...1 1...1 1...1','i':'1 . 1 1 1 1 1','m':'..... ..... 11.1. 1.1.1 1.1.1 1.1.1 1.1.1','n':'..... ..... 1111. 1...1 1...1 1...1 1...1','o':'..... ..... .111. 1...1 1...1 1...1 .111.','p':'..... ..... 1111. 1...1 1...1 1111. 1.... 1....',
+ 'q':'..... ..... .1111 1...1 1...1 .1111 ....1 ....1','r':'..... ..... 1.11. 11..1 1.... 1.... 1....','s':'..... ..... .1111 1.... .111. ....1 1111.','t':'.1. .1. 111 .1. .1. .1. .11','u':'..... ..... 1...1 1...1 1...1 1...1 .1111',
+ 'y':'..... ..... 1...1 1...1 1...1 .1111 ....1 1111.','z':'..... ..... 11111 ...1. ..1.. .1... 11111',',':'. . . . . . 1 1',' ':'...'}
 W,H=320,188
 # How far the game goes on after each letter, and where the letters are in its ascii.png.
 WIDTHS={c:w for c,w in json.load(open(f'{ROOT}/tools/boomcity_ui/art/minecraft_widths.json')).items() if len(c)==1 and '!'<=c<='~'}|{'£':6}
@@ -55,6 +61,13 @@ class Art:
         if fill: lay(shape(0),fill)
         if line: lay(np.clip(shape(0)-shape(u),0,1),line)
     def put(s,im,x,y): s.im.alpha_composite(im,(max(0,round(x*s.k)),max(0,round(y*s.k))))
+    def text(s,t,x,y,c,z=1,middle=False):
+        rows=[OWN[q].split() for q in t]; w=(sum(len(r[0])+1 for r in rows)-1)*z; x-=w/2 if middle else 0; u=max(1,round(z*s.k)); px,py=round(x*s.k),round(y*s.k)
+        for r in rows:
+            for j,line in enumerate(r):
+                for i,on in enumerate(line):
+                    if on=='1': s.im.alpha_composite(Image.new('RGBA',(u,u),c),(px+i*u,py+j*u))
+            px+=(len(r[0])+1)*u
     def mid(s,im,x,y): s.put(im,x-im.width/2/s.k,y-im.height/2/s.k)
 def glow(k,w,h,cx,cy,rx,ry,c,a):
     y,x=np.mgrid[0:round(h*k*2),0:round(w*k*2)]; r=np.hypot((x-cx*k*2)/(rx*k*2),(y-cy*k*2)/(ry*k*2)); g=np.zeros((*r.shape,4)); g[...,:3]=c[:3]; g[...,3]=np.clip(1-r,0,1)**1.4*a; return Image.fromarray(g.astype('uint8'),'RGBA')
@@ -94,7 +107,6 @@ def page(k,lines,tab):
     im=city(k); assert im.size==(int(W*k)*2,(lines*9+8)*2),im.size
     im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(3*k))).enhance(1.1); im.alpha_composite(Image.new('RGBA',im.size,(16,24,40,105))); p=Art(k,im)
     for t,x,w in TABS: p.box(x,8.5,w,16,DARK if t==tab else BLACK,YEL if t==tab else None)
-    p.box(170,8.5,52,16); p.rect(175,16,5,1,WHITE); p.rect(212,16,5,1,WHITE); p.rect(214,14,1,5,WHITE)
     p.box(226,8.5,66,16); p.put(coin(k,11),229,11); p.box(295,8.5,17,16,hx('d8483c'))
     for i in range(6): p.rect(300.5+i,13.5+i,1,1,WHITE); p.rect(305.5-i,13.5+i,1,1,WHITE)
     return p
@@ -106,6 +118,22 @@ def guns(k,lines):
 def quests(k,lines):
     p=page(k,lines,'QUESTS'); p.box(8,98,80,83); p.mid(weapon('dynamite',56,38,k),48,121); p.box(96,31,216,21); return edge(p)
 def store(k,lines): return edge(page(k,lines,'STORE'))
+
+# The first page that somebody opens: a title and one button, as a strip for each size of window. text.vsh in the pack only shows the one that fits
+# (MENUS there), and the button that was clicked tells the plugin which one that is. So no two buttons may be in the same place.
+# The text is as wide as the biggest strip, 768. In a smaller window the game puts it 10 from the left edge, and the shader moves the picture to the
+# middle, but what can be clicked stays where it was. So a button can be clicked in every place that it may be seen.
+# size: the button from the middle and from the top, its width and height, and from where to where in the 768 it can be clicked, all in interface pixels.
+# 'none' is for games that skip our shader. It lies on top of the others, with everything on the left, where every window shows it.
+OPEN={'s':(-65,148,130,26,85,449),'m':(-95,112,190,26,145,479),'l':(130,148,170,26,450,684),'h':(105,76,265,35,489,754),'none':(-304,67,160,35,80,240)}
+def opening(n):
+    big=SIZES['h'][0]; k=SIZES[n][0] if n in SIZES else big; top={'s':0,'m':22,'l':34,'h':40,'none':40}[n]; im=city(k).crop((0,round(top*k)*2,round(W*k)*2,round(top*k)*2+376)); side=n in('l','h','none')
+    v=np.zeros((376,im.width,4)); v[...,:3]=(12,13,18); v[...,3]=np.interp(np.linspace(0,1,im.width),[0,.5,1],[225,150,90]) if side else 165; im=im.filter(ImageFilter.GaussianBlur(k)); im.alpha_composite(Image.fromarray(v.astype('uint8'),'RGBA')); k=1 if n=='none' else k; p=Art(k,im)
+    x,y,w,b=(v/k for v in OPEN[n][:4]); x+=im.width/p.k/2; ty={'s':62,'m':24,'l':26,'h':18,'none':22}[n]
+    words='Guns, quests and the store'
+    if side and n!='none': p.text('BoomCity',18,ty,WHITE,2); p.rect(18,ty+18,24,1.5,YEL); p.text(words,18,ty+25,hx('c9cad0'))
+    else: p.text('BoomCity',160,ty,WHITE,2,True); p.text(words,160,ty+22,hx('c9cad0'),1,True)
+    q=Art(k,w=w,h=b); button(q,w,b,'green'); p.put(q.im,x,y); p.text('Open',x+w/2,y+b/2-4,WHITE,1,True); return edge(p)
 
 # ---------- pieces ----------
 def draw(k,w,h,f): p=Art(k,w=w,h=h); f(p); return p.im
@@ -139,7 +167,9 @@ def pieces(k):
     add('card_none',1,98,68.5,lambda p:p.box(0,0,98,68.5,(0,0,0,50))); add('corners',2,98,68.5,lambda p:corners(p,98,68.5)); add('chip',2,32,11,lambda p:p.box(0,0,32,11))
     add('equipped',2,52,11,lambda p:p.box(0,0,52,11,None,GRN)); add('price',2,52,11,lambda p:(p.box(0,0,52,11),p.put(coin(k,7),3,2)))
     for w in(20,26,32,38,44): add(f'tag_{w}',2,w,11,lambda p:p.box(0,0,w,11))
-    add('up',2,42,15,lambda p:button(p,42,15,'grey')); add('up_on',2,42,15,lambda p:p.box(0,0,42,15,DARK,YEL)); [add(f'main_{c}',2,104,20,lambda p:button(p,104,20,c)) for c in BUTTONS]
+    add('size',4,52,16,lambda p:(p.box(0,0,52,16),p.rect(5,7.5,5,1,WHITE),p.text('Size',26,4.5,WHITE,1,True),p.rect(42,7.5,5,1,WHITE),p.rect(44,5.5,1,5,WHITE)))
+    add('fit',4,52,16,lambda p:(button(p,52,16,'yellow'),p.text('Resize',26,4,INK,1,True)))
+    add('up',2,42,15,lambda p:button(p,42,15,'grey')); [add(f'main_{c}',2,104,20,lambda p:button(p,104,20,c)) for c in BUTTONS]
     for of in range(1,6):
         for n in range(of+1): add(f'bar_{n}_{of}',2,24,3,lambda p:[p.rect(i*(25/of),0,25/of-1,3,YEL if i<n else (255,255,255,60)) for i in range(of)])
     for n,c in KINDS.items(): add('quest_'+n,1,216,30,lambda p:quest(p,c,False)); add(f'quest_{n}_on',1,216,30,lambda p:quest(p,c,True))
@@ -166,8 +196,8 @@ def main():
     write('shift',[{'type':'space','advances':{**{chr(0xF801+i):-(1<<i) for i in range(11)},**{chr(0xF821+i):1<<i for i in range(11)}}}])
     os.makedirs(T); Image.new('RGBA',(1,9),(0,0,0,1)).save(f'{T}/hit.png'); write('hit',[{'type':'bitmap','file':'boomcity:font/menus/hit.png','height':9,'ascent':7,'chars':['\ue0ff']}])
     for size,(k,lines) in SIZES.items():
-        os.makedirs(f'{T}/{size}'); code=0xE100; by={0:[],1:[],2:[]}; where={}
-        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k)}
+        os.makedirs(f'{T}/{size}'); code=0xE100; by={0:[],1:[],2:[],4:[],5:[]}; where={}
+        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {})}
         for n,(im,layer,dx,dy) in todo.items():
             if im.height%2: q=Image.new('RGBA',(im.width,im.height+1)); q.paste(im); im=q
             out=[]
@@ -176,22 +206,25 @@ def main():
                     t=im.crop((x,y,min(x+256,im.width),min(y+256,im.height)))
                     if t.getchannel('A').getextrema()[1]==0: continue
                     if t.getpixel((t.width-1,t.height-1))[3]==0: t.putpixel((t.width-1,t.height-1),(0,0,0,1))   # so its width is known
-                    key=(size,layer,t.size,t.tobytes())
+                    key=(size,layer,y,t.size,t.tobytes())
                     if key not in seen: f=f'{size}/{n}'+(f'_{x//256}{y//256}' if max(im.size)>256 else ''); small(t).save(f'{T}/{f}.png',optimize=True); seen[key]=code; by[layer].append((code,f,t.height//2,y//2)); code+=1
-                    out.append([seen[key],x//2+int(dx/2),y//2+int(dy/2),int(.5+t.width/2)+1])
+                    out.append([seen[key],x//2+int(dx/2),int(dy/2),int(.5+t.width/2)+1])
             where[n]={'layer':layer,'tiles':out}
-        # Text and pictures can be at any height, so there is a font for each of the 9 pixels of a line.
+        # Text and pictures can be at any height, so there is a font for each of the 9 pixels of a line. The lower parts of a high picture are
+        # moved down by the font (y), so they are on the same line of text as the top, and stay below what is drawn on it.
         for layer,g in by.items():
-            for o in range(9) if layer else (5,):               # the background starts 4 above the first line
-                write(f'{size}/{layer}_{o}',[{'type':'bitmap','file':f'boomcity:font/menus/{f}.png','height':h,'ascent':7-o-9*(3-layer) if layer else 11-y,'chars':[chr(c)]} for c,f,h,y in g])
+            if not g: continue
+            for o in range(9) if layer in(1,2,4) else (5,):     # the background starts 4 above the first line
+                write(f'{size}/{layer}_{o}',[{'type':'bitmap','file':f'boomcity:font/menus/{f}.png','height':h,'ascent':(7-o-9*(3-layer) if layer else 11)-y,'chars':[chr(c)]} for c,f,h,y in g])
         letters={}
         for st,z in STYLES.items():
-            z=z*k; high=round(8*z); z=high/8
-            # After a letter comes a small step, because the game rounds the width of a big letter down.
+            z=math.floor(z*k*2)/2; high=round(8*z); z=high/8
+            # Whole or half steps only, or some pixels of a letter get wider than others. After a letter comes a small step, because the game rounds the width of a big letter down.
             back={chr((0xF800 if i<0 else 0xF820)+abs(i)):i for i in range(-9,10) if i}
             for o in range(9): write(f'{size}/{st}_{o}',[{'type':'space','advances':{' ':round(4*z),**back}},{'type':'bitmap','file':'minecraft:font/ascii.png','height':high,'ascent':7-o,'chars':ROWS}])
             letters[st]={' ':[round(4*z)]*2,**{c:[round(w*z),int(.5+(w-1)*z)+1] for c,w in WIDTHS.items()}}
         meta[size]={'k':k,'lines':lines,'width':int(W*k),'pieces':where,'letters':letters}
+    meta['s']['open']=OPEN
     out=json.dumps(meta,separators=(',',':')); plugin=os.path.join(sys.argv[1] if len(sys.argv)>1 else os.path.join(ROOT,'..','boomcity'),'voxels/src/main/resources'); open(f'{plugin}/menu.json','w').write(out)
     n=sum(len(f) for _,_,f in os.walk(T)); print(n,'pictures',sum(os.path.getsize(os.path.join(d,x)) for d,_,f in os.walk(T) for x in f)//1024,'KB, menu.json',len(out)//1024,'KB in',plugin)
 if __name__=='__main__': main()
