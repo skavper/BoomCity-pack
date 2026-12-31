@@ -64,7 +64,8 @@ bool isHidden(int mark, vec2 window) {
 
 // ===== SMOOTH HUD: text that moves by itself in every frame. Smooth.java makes it =====
 // The font puts the text 10000 pixels too low for each side number, so normal text can never be taken for smooth text.
-//   side 1 = middle of the screen, 2 = right edge, 3 = left edge. 4 is the party list, which only goes to the left edge
+//   side 1 = middle of the screen, 2 = right edge, 3 = left edge. 4 is the party list, which only goes to the left edge,
+//   and 5 the server box of operators, which only goes to the right edge
 // boomweapons:space puts it 4096 * band too far right.  band = look + 8 * easing
 // The colour is not a colour, it holds the move:
 //   red   = start: world game time modulo 240, or 255 = stands still
@@ -156,6 +157,13 @@ void main() {
             restY = 0.0;
             toRight = false;
             toLeft = true;
+        }
+        // SERVER BOX: memory, CPU and tick time for operators, in the top right corner. Also from Hud.java, with its real colours.
+        if (side == 5) {
+            pos.y -= SMOOTH_LOW * 5.0;
+            restY = 0.0;
+            toRight = true;
+            toLeft = false;
         }
         if (toRight || toLeft) {
             float guiWidth = 2.0 / ProjMat[0][0];

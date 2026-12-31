@@ -12,12 +12,14 @@
 Without a picture the menu still works, the place of the weapon is just empty. After 2 weapons of a kind the cards get a second page.
 
 - **No scrolling:** the server is never told how big a window is, but a shader of the pack knows. So the first `/menu` shows a page with one
-  OPEN button. It has a copy for every size, `text.vsh` only shows the one that fits, and a click on it tells the plugin the size. When the
-  window changes later, the shader shows a FIT SCREEN button. Games that skip our shader (Iris with shaders on) start small and get `- Size +`.
+  `Open` button. It has a copy for every size, `text.vsh` only shows the one that fits, and a click on it tells the plugin the size. When the
+  window changes later, the shader shows a `Resize` button. Games that skip our shader (Iris with shaders on) start small and get `- Size +`.
   The sizes are 320 x 188 (fits every normal screen), and 1.5, 2 and 2.4 times that.
 - **No white border:** the game draws one around the text block of a dialog after a click. The page is exactly as big as that block, so its
   dark edge covers it. `MenuArt.java` in the plugin explains how a line can reach the edges.
 - **The city** in `city/` is a picture of `boom_city.schem`. `city/picture.py` makes it again, for another place or another map.
 
 - **The jet** on the banner of the store is `JET` in `menu.py`. The pictures of the packs are `STORE`, by the names in the plugin's `config.yml`.
-- **The letters** are Oswald, in `font/`. It may be used and shared freely, see `font/OFL.txt`.
+- **The look** is that of the boxes on the screen (`tools/hud/hud.py`): see-through black with round corners, gold for what is chosen, green to buy.
+  The plugin writes the words. Only the first page and the size button have them in the picture (`OWN` in `menu.py`), because the shader hides those.
+- **The letters** are Minecraft's own: the fonts point at the game's `ascii.png`. Before BoomVoxels 1.7 they were Oswald, which is still in `font/`.
