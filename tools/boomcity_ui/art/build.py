@@ -13,16 +13,6 @@ wr('pack.mcmeta',{"pack":{"description":"BoomCity UI demo commands","min_format"
 Image.new('RGBA',(1,1)); ic=Image.new('RGBA',(128,128),S[1]); ic.alpha_composite(coin(56).resize((112,112),0),(8,8)); ic.save(f'{P}/pack.png')
 
 # ---------- digits ----------
-def voxels(rows,adv,high,top,face,light,dark,side):
-    """One letter made of small cubes, 4 real pixels for each pixel of the interface. It is exactly adv wide for the game."""
-    im=Image.new('RGBA',(40,high*4)); d=ImageDraw.Draw(im)
-    on=[(x*4,(y+top)*4) for y,r in enumerate(rows.split()) for x,c in enumerate(r) if c=='1']
-    for k in (3,2,1):
-        for x,y in on: d.rectangle((x+k,y+k,x+k+3,y+k+3),fill=side)
-    for x,y in on:
-        d.rectangle((x,y,x+3,y+3),fill=dark); d.rectangle((x,y,x+2,y+2),fill=light); d.rectangle((x+1,y+1,x+2,y+2),fill=face)
-    w=4*(adv-1); im.paste((0,0,0,0),(w,0,40,high*4)); p=im.getpixel((w-1,0)); im.putpixel((w-1,0),p if p[3] else (0,0,0,1))
-    return im
 def sheet(chars,s,cw,ch,a=1.0):
     im=Image.new('RGBA',(cw*len(chars),ch))
     for i,c in enumerate(chars):
@@ -178,26 +168,15 @@ for n,(f,hi,lo) in{'button':(S[3],S[4],S[1]),'button_highlighted':(hx('b8650f'),
     wr(f'assets/minecraft/textures/gui/sprites/widget/{n}.png.mcmeta',{"gui":{"scaling":{"type":"nine_slice","width":200,"height":20,"border":3}}})
 # white boss bar hidden: its title carries the balance pill
 for n in('background','progress'): save(Image.new('RGBA',(182,5)),f'minecraft/textures/gui/sprites/boss_bar/white_{n}.png')
-# ---------- money counter: letters made of small cubes on a thick dark slab ----------
-HCH='0123456789$,.KMB'; HADV={c:3 if c in ',.' else 9 if c=='M' else 7 for c in HCH}      # BoomUI.balanceTitle has the same widths
-HDIG={**{c:DIG[c] for c in '0123456789'},'$':"00100 01111 11000 01110 00011 11110 00100",',':"00 00 00 00 00 00 11 01",'.':"00 00 00 00 00 11 11",'K':"11011 11011 11110 11100 11110 11011 11011",'M':"1100011 1110111 1111111 1101011 1100011 1100011 1100011",'B':"11110 11011 11011 11110 11011 11011 11110"}
-WHITE=((250,250,250),(255,255,255),(228,231,237),(84,88,100)); GREEN=((85,235,95),(150,255,150),(50,190,64),(20,92,34))      # front, edge in the light, edge in the dark, side
-im=Image.new('RGBA',(40*len(HCH),56))
-for i,c in enumerate(HCH): im.paste(voxels(HDIG[c],HADV[c],14,2,*(GREEN if c=='$' else WHITE)),(40*i,0))
-save(im,'boomcity/textures/font/hud/digits.png')
+# ---------- money counter: Minecraft's own letters on a plain box like the sidebar ----------
+HADV={c:2 if c in ',.' else 6 for c in '0123456789$,.KMB'}      # BoomUI.balanceTitle has the same widths
+GRID=["\0"*16]*16; GRID[2]="\0\0\0\0$\0\0\0\0\0\0\0,\0.\0"; GRID[3]="0123456789"+"\0"*6; GRID[4]="\0\0B\0\0\0\0\0\0\0\0K\0M\0\0"
 BOXES=[28+6*i for i in range(8)]                          # the plugin takes the first one that fits
-def slab(w):
-    b=Image.new('RGBA',(w,18),(20,20,24,255)); d=ImageDraw.Draw(b)
-    for area,c in (((1,1,w-2,14),(58,60,68)),((1,1,1,14),(92,96,106)),((1,1,w-2,1),(112,116,128)),((2,2,w-3,13),(38,39,45)),((1,15,w-2,16),(30,31,36))): d.rectangle(area,fill=c+(255,))
-    for x in (0,w-1):
-        for y in (0,17): b.putpixel((x,y),(0,0,0,0))
-    return b
-for w in BOXES: save(slab(w),f'boomcity/textures/font/hud/box_{w}.png')
+for w in BOXES: save(Image.new('RGBA',(w,14),(0,0,0,110)),f'boomcity/textures/font/hud/box_{w}.png')
 sp={chr(0xF100+i):-(2**i) for i in range(8)}; sp.update({chr(0xF200+i):2**i for i in range(8)})
 # \ue001 is only for BoomVoxels before 1.2.3
-wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},*[{"type":"bitmap","file":f"boomcity:font/hud/box_{w}.png","height":18,"ascent":6,"chars":[chr(0xE010+i)]} for i,w in enumerate(BOXES)],{"type":"bitmap","file":"boomcity:font/hud/box_70.png","height":18,"ascent":6,"chars":["\ue001"]},{"type":"bitmap","file":"boomcity:font/hud/digits.png","height":14,"ascent":4,"chars":[HCH]}]})
+wr('assets/boomcity/font/hud.json',{"providers":[{"type":"space","advances":{" ":4,**sp}},*[{"type":"bitmap","file":f"boomcity:font/hud/box_{w}.png","height":14,"ascent":10,"chars":[chr(0xE010+i)]} for i,w in enumerate(BOXES)],{"type":"bitmap","file":"boomcity:font/hud/box_70.png","height":14,"ascent":10,"chars":["\ue001"]},{"type":"bitmap","file":"minecraft:font/ascii.png","height":8,"ascent":7,"chars":GRID}]})
 # ---------- money popups: Minecraft's own letters in every size of the pop. text.vsh of BoomWeapons lifts and fades them ----------
-GRID=["\0"*16]*16; GRID[2]="\0\0\0\0$\0\0\0\0\0\0\0,\0.\0"; GRID[3]="0123456789"+"\0"*6
 for h in (4,8,9,10,11,12): wr(f'assets/boomcity/font/money/{h}.json',{"providers":[{"type":"space","advances":sp},{"type":"bitmap","file":"minecraft:font/ascii.png","height":h,"ascent":h-1,"chars":GRID}]})
 # ---------- dialog menus ----------
 os.makedirs('out/plugin',exist_ok=True); menu_art.build(P,'boomcity','minecraft_widths.json','out/plugin/boom_ui.json')

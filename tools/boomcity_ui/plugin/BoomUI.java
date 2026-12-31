@@ -211,9 +211,16 @@ public final class BoomUI {
     public static Component balanceTitle(long money) {
         String s = "$" + format(money);
         int w = -1;
-        for (char c : s.toCharArray()) w += c == ',' || c == '.' ? 3 : c == 'M' ? 9 : 7;
+        for (char c : s.toCharArray()) w += c == ',' || c == '.' ? 2 : 6;
         int n = Math.clamp(Math.ceilDiv(w + 10 - BOX, BOX_STEP), 0, BOXES - 1), box = BOX + BOX_STEP * n, left = (box - w) / 2;
-        return glyphs((char) (0xE010 + n) + space(left - box - 1) + s + space(box - left - w - 1), HUD);
+        return glyphs((char) (0xE010 + n) + space(left - box - 1), HUD)
+                .append(letters("$", NamedTextColor.GREEN)).append(letters(s.substring(1), NamedTextColor.WHITE))
+                .append(glyphs(space(box - left - w - 1), HUD));
+    }
+
+    /** Minecraft's own letters with their normal shadow. */
+    private static Component letters(String s, TextColor color) {
+        return Component.text(s, color).font(HUD).shadowColor(ShadowColor.shadowColor(color.red() / 4, color.green() / 4, color.blue() / 4, 255));
     }
 
     /** Any picture in the pack's boomcity/items folder: coin, pistol, rifle, nuke, upgrade, lock and so on. */
