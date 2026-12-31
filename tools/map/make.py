@@ -1,6 +1,5 @@
-"""Makes the font of the minimap and the big map, and puts their shaders in the pack.   usage: python3 make.py [../boomcity]
-map.vsh.glsl goes in weapons/tools/text.vsh of BoomCity, map.fsh.glsl in the text.fsh of tools/citymenu. Run weapons/tools/make_pack.py there and tools/citymenu/make.py
-here afterwards, or this with --dev, which writes all three versions in the pack at once."""
+"""Makes the font of the minimap and the big map and puts map.vsh.glsl in weapons/tools/text.vsh of BoomCity.   usage: python3 make.py [../boomcity]
+Afterwards run weapons/tools/make_pack.py there (puts text.vsh in the pack) and tools/citymenu/make.py here (takes map.fsh.glsl)."""
 import json,os,re,sys
 from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; ARGS=[a for a in sys.argv[1:] if a[0]!='-']; REPO=ARGS[0] if ARGS else f'{ROOT}/../boomcity'
@@ -17,12 +16,10 @@ def font(sides,middle):
             if i: space[chr(a+i)]=-i*w*UNIT; space[chr(a+0x100+i)]=i*w*UNIT
     for i in range(1,8): space[chr(0xE1C0+i)]=-2*i
     return {'providers':[{'type':'space','advances':space}]+[{'type':'bitmap','file':'boomcity:font/map/dot.png','height':1,'ascent':7-middle-LOW*s,'chars':[chr(0xE200+s)]} for s in sides]}
-def glsl(name,v,main=False):
-    s=open(f'{HERE}/{name}').read().replace('@PALETTE@',','.join(map(str,PALETTE)))
-    return s.replace('gl_VertexIndex','gl_VertexID') if v==2 else s
+def glsl(name): return open(f'{HERE}/{name}').read().replace('@PALETTE@',','.join(map(str,PALETTE)))
 def main():
     os.makedirs(f'{A}/font/map',exist_ok=True); os.makedirs(f'{A}/textures/font/map',exist_ok=True)
-    Image.new('RGBA',(1,1),(255,255,255,255)).save(f'{A}/textures/font/map/dot.png'); Image.new('RGBA',(1,1),(255,255,255,1)).save(f'{A}/textures/font/map/clear.png')
+    Image.new('RGBA',(1,1),(255,255,255,255)).save(f'{A}/textures/font/map/dot.png'); Image.new('RGBA',(7,8),(255,255,255,1)).save(f'{A}/textures/font/map/clear.png')
     json.dump(font([10+p for p in range(9)],0),open(f'{A}/font/map/mini.json','w'),separators=(',',':'))
     im=new(); w=tiny(im,'City map'); mark(im,'page',unit=344,b=w).save(f'{A}/textures/font/map/page.png'); drop={}; wide={}
     for n,k in SIZES.items():
@@ -32,13 +29,6 @@ def main():
         big['providers'].append({'type':'bitmap','file':'boomcity:font/map/clear.png','height':8,'ascent':7,'chars':['\uE1FE']})     # the game skips a line of text when none of its letters is on the page
         json.dump(big,open(f'{A}/font/map/{n}.json','w'),separators=(',',':')); drop[n]=DROP(k)/k; wide[n]=round(344*k)+1
     json.dump({'drop':drop,'wide':wide,'palette':PALETTE},open(f'{REPO}/voxels/src/main/resources/city_map.json','w'),separators=(',',':'))
-    if '--dev' in sys.argv:
-        for v in(2,3,4):
-            f=f'{ROOT}/pack/boomweapons_26_{v}/assets/minecraft/shaders/core/text.vsh'; s=open(f).read(); s=re.sub(r'// ===== CITY MAP: .*?// ===== end of CITY MAP =====\n','',s,flags=re.S)
-            s=s.replace('#endif\n// ===== end of SMOOTH HUD',glsl('map.vsh.glsl',v)+'// ===== end of CITY MAP =====\n#endif\n// ===== end of SMOOTH HUD',1)
-            if 'cityMap(side' not in s: s=s.replace('        if (toRight || toLeft) {','        if (side >= 10) {\n            pos = Position;\n            pos.y -= SMOOTH_LOW * float(side);\n            textColor = Color;\n            cityMap(side, pos, uv, textColor);\n            toRight = toLeft = false;\n        }\n        if (toRight || toLeft) {',1)
-            open(f,'w').write(s)
-            f=f'{ROOT}/pack/boomlobby_26_{v}/assets/minecraft/shaders/core/text.fsh'; s=open(f).read(); s=re.sub(r'// ===== CITY MAP: .*?// ===== end of CITY MAP =====\n','',s,flags=re.S)
-            s=s.replace('bool menuDraw(out vec4 color) {',glsl('map.fsh.glsl',v)+'bool menuDraw(out vec4 color) {',1).replace('if (menuDraw(drawn))','if (mapDraw(drawn) || menuDraw(drawn))')
-            open(f,'w').write(s)
+    f=f'{REPO}/weapons/tools/text.vsh'; s=open(f).read(); s=re.sub(r'// ===== CITY MAP: .*?// ===== end of CITY MAP =====\n','',s,flags=re.S); at='#endif\n// ===== end of SMOOTH HUD'
+    assert s.count(at)==1 and 'cityMap(side' in s; open(f,'w').write(s.replace(at,glsl('map.vsh.glsl')+'// ===== end of CITY MAP =====\n'+at))
 if __name__=='__main__': main()

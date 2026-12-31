@@ -305,8 +305,7 @@ bool mapDraw(out vec4 color) {
         color.rgb = r > 2.4 ? vec3(0.05) : c;
     } else if (kind == 4) { // the arrow of the player. It points down when they face south
         vec2 p = vec2(abs(q.x) * 6.0, q.y * 6.0);
-        float inside = min(4.4 - p.y - p.x * 1.9, p.y + 3.6 - (3.0 - p.x) * 0.9 * step(p.x, 3.0));
-        inside = min(4.6 - p.y - p.x * 2.0, p.y + 4.2 - max(0.0, 2.2 - p.x) * 0.9);
+        float inside = min(4.6 - p.y - p.x * 2.0, p.y + 4.2 - max(0.0, 2.2 - p.x) * 0.9);
         if (inside < 0.0) discard;
         color.rgb = inside < 1.1 ? vec3(0.05) : vec3(1.0);
     } else if (kind == 5 || kind == 6) { // a pin
@@ -317,7 +316,7 @@ bool mapDraw(out vec4 color) {
         color.rgb = d > -1.2 ? vec3(0.05) : kind == 6 && length(p + vec2(0.0, 2.5)) < 1.6 ? vec3(0.05) : c;
     } else if (kind == 9) { // a box of the page: 0 the window of the map, 1 dark and see-through, 2 a button
         int style = int(floor(vertexColor.b + 0.5));
-        color = style == 0 ? vec4(0.075, 0.08, 0.095, 1.0) : style == 1 ? vec4(0.0, 0.0, 0.0, 0.62) : vec4(0.0, 0.0, 0.0, 0.62);
+        color = style == 0 ? vec4(0.075, 0.08, 0.095, 1.0) : vec4(0.0, 0.0, 0.0, 0.62);
         if (style == 2) color = vec4(1.0, 1.0, 1.0, 0.10);
         if (style >= 3) { // buttons: 3 turn left, 4 turn right, 5 further away, 6 closer. 16 x 16
             color = q.x < 1.0 || q.y < 1.0 || q.x > 15.0 || q.y > 15.0 ? vec4(0.12, 0.12, 0.125, 1.0) : q.y > 13.0 ? vec4(0.19, 0.19, 0.20, 1.0) : q.x < 2.0 || q.y < 2.0 || q.x > 14.0 ? vec4(0.43, 0.43, 0.432, 1.0) : vec4(0.283, 0.287, 0.29, 1.0);

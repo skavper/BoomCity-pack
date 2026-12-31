@@ -216,7 +216,9 @@ vec3 mapGround(int id) {
 
 void cityMap(int side, inout vec3 pos, inout vec2 uv, inout vec4 color) {
     vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
-    vec2 corner = vec2((gl_VertexIndex & 3) >= 2 ? 1.0 : 0.0, ((gl_VertexIndex + 1) & 3) >= 2 ? 1.0 : 0.0);
+    // Which corner of the letter this is. Not from gl_VertexIndex, which does not start at a whole letter when other things are drawn with it. Minecraft puts letters
+    // 0.01 inside of their pixels in pictures of 256 x 256.
+    vec2 corner = step(0.5, fract(UV0 * 256.0));
     int band = int(floor((floor(window.x * 0.5 + 0.01) - pos.x) / 8.0 + 0.9));
     float high = float(band & 63) * 2.0;
     int id = (band >> 6) & 63, rare = ((band >> 12) & 31) % 5, state = ((band >> 12) & 31) / 5, size = (band >> 17) & 7;
@@ -224,7 +226,7 @@ void cityMap(int side, inout vec3 pos, inout vec2 uv, inout vec4 color) {
     vec2 a = vec2(c.rg), b = a + vec2(float(c.b >> 4), float(c.b & 15)) + 1.0;
     if (side < 100) {
         int piece = side - 10;
-        vec2 middle = vec2(floor(window.x + 0.01) - 44.0, 44.0), at;     // the map is 80 x 80, 4 from the corner
+        vec2 middle = vec2(floor(window.x + 0.01) - 44.0, 44.0);     // the map is 80 x 80, 4 from the corner
         vec3 cam = vec3(CameraBlockPos) - CameraOffset;
         float kind = 7.0;
         const float ZOOM = 0.5, TILT = 0.82, LIFT = 0.42;     // pixels for a block, and how much the camera looks from the south
