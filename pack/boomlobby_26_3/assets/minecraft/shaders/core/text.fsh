@@ -727,7 +727,8 @@ bool mapDraw(out vec4 color) {
     color = vec4(0.0);
     if (vertexColor.a < 1.5) return false;
     int all = int(floor(vertexColor.r + 0.5)), kind = int(floor(vertexColor.a - 1.5));
-    float light = vertexColor.g;
+    float light = vertexColor.g, pixel = 1.0;
+    vec2 at = vec2(0.0);
     if (kind >= 32) { // the big map: only inside of its window
         float middle = float(kind / 32), wide = floor(light);
         kind = kind % 32;
@@ -735,7 +736,8 @@ bool mapDraw(out vec4 color) {
         if (kind != 9 && (abs(gl_FragCoord.x - ScreenSize.x * 0.5) > wide || abs(gl_FragCoord.y - middle) > wide * 77.0 / 152.0)) discard;
     }
     else if (light >= 1.0) { // the minimap: 80 x 80
-        vec2 at = vec2(gl_FragCoord.x - ScreenSize.x, ScreenSize.y - gl_FragCoord.y) / floor(light) + vec2(44.0, -44.0);
+        pixel = floor(light);
+        at = vec2(gl_FragCoord.x, ScreenSize.y - gl_FragCoord.y) / pixel - vec2(floor(ScreenSize.x / pixel + 0.01) - 44.0, 44.0);
         light = fract(light);
         if ((kind == 7 || kind == 14) && max(abs(at.x), abs(at.y)) > 40.0) discard;
     }
@@ -758,11 +760,17 @@ bool mapDraw(out vec4 color) {
         float r = length(q) * 4.0;
         if (r > 3.4) discard;
         color.rgb = r > 2.4 ? vec3(0.05) : c;
-    } else if (kind == 4) { // the arrow of the player. It points down when they face south
-        vec2 p = vec2(abs(q.x) * 6.0, q.y * 6.0);
-        float inside = min(4.6 - p.y - p.x * 2.0, p.y + 4.2 - max(0.0, 2.2 - p.x) * 0.9);
+    } else if (kind == 4) { // the arrow of the player, turned here so that its pixels stay on the grid. It points down when they face south
+        vec2 p = (floor(at * 2.0) + 0.5) * 0.5; // half pixels, or a slow turn would go in visible steps
+        p = vec2(abs(p.x * cos(seed) + p.y * sin(seed)), p.y * cos(seed) - p.x * sin(seed));
+        float inside = min(5.4 - p.y - p.x * 2.0, p.y + 4.6 - max(0.0, 2.2 - p.x) * 0.9);
         if (inside < 0.0) discard;
-        color.rgb = inside < 1.1 ? vec3(0.05) : vec3(1.0);
+        color.rgb = inside < 1.3 ? vec3(0.05) : vec3(1.0);
+    } else if (kind == 12 || kind == 13) { // somebody else, or a place, 8 x 8 pixels
+        vec2 p = abs(floor(q) + 0.5);
+        float d = kind == 12 ? length(p) : p.x + p.y;
+        if (d > (kind == 12 ? 3.85 : 4.1)) discard;
+        color.rgb = d > (kind == 12 ? 2.95 : 3.1) ? vec3(0.05) : c;
     } else if (kind == 5 || kind == 6) { // a pin
         vec2 p = kind == 6 ? vec2(q.x * 6.0, q.y * 8.0) : q * 5.0;
         float d = kind == 6 ? max(length(p + vec2(0.0, 2.5)) - 4.6, -99.0) : abs(p.x) + abs(p.y) - 4.4;
@@ -791,7 +799,7 @@ bool mapDraw(out vec4 color) {
         }
         if (kind == 14) { // a house on the minimap, with a thin dark line
             vec2 e = min(q, 1.0 - q) / step1;
-            if (min(e.x, e.y) < 1.0) color.rgb *= 0.62;
+            if (min(e.x, e.y) < pixel) color.rgb *= 0.62;
         }
     }
     return true;
