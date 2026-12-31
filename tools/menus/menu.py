@@ -110,7 +110,7 @@ def page(k,lines,tab):
     im=city(k); assert im.size==(int(W*k)*2,(lines*9+8)*2),im.size
     im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(3*k))).enhance(1.1); im.alpha_composite(Image.new('RGBA',im.size,(16,24,40,105))); p=Art(k,im)
     for t,x,w in TABS: p.box(x,8.5,w,16,DARK if t==tab else BLACK,YEL if t==tab else None)
-    p.box(226,8.5,66,16); p.put(coin(k,11),229,11); p.box(295,8.5,17,16,hx('d8483c'))
+    p.box(295,8.5,17,16,hx('d8483c'))
     for i in range(6): p.rect(300.5+i,13.5+i,1,1,WHITE); p.rect(305.5-i,13.5+i,1,1,WHITE)
     return p
 def edge(p):
@@ -125,7 +125,7 @@ def store(k,lines): return edge(page(k,lines,'STORE'))
 def play(k,lines):
     """Where a group picks its world. No tabs, because it belongs to a square and not to /menu."""
     im=city(k); im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(3*k))).enhance(1.1); im.alpha_composite(Image.new('RGBA',im.size,(16,24,40,105))); p=Art(k,im)
-    p.box(8,8.5,154,16,DARK); p.box(226,8.5,66,16); p.put(coin(k,11),229,11); p.box(295,8.5,17,16,hx('d8483c'))
+    p.box(8,8.5,154,16,DARK); p.box(295,8.5,17,16,hx('d8483c'))
     for i in range(6): p.rect(300.5+i,13.5+i,1,1,WHITE); p.rect(305.5-i,13.5+i,1,1,WHITE)
     return edge(p)
 
@@ -223,6 +223,7 @@ def play_pieces(k):
     for n in range(1,6): [add(f'party_{n}'+'_on'*on,1,74,22,lambda p:people(p,n,on)) for on in(0,1)]
     add('prize',2,99,20,lambda p:(p.box(0,0,99,20),p.put(coin(k,11),5,4.5))); [add(f'go_{c}',2,99,20,lambda p:button(p,99,20,c)) for c in('green','grey','red')]
     add('locked',2,52,11,lambda p:(p.box(0,0,52,11),p.put(padlock(k),3,2)))        # on the page of the guns
+    add('purse',2,66,16,lambda p:(p.box(0,0,66,16),p.put(coin(k,11),3,2.5)))   # the money, only in a match
     return o
 
 def part(n,w,h,k):
