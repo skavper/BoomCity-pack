@@ -1,0 +1,1 @@
+{"model":{"type":"minecraft:composite","models":[{"type":"minecraft:model","model":"boomcity:item/planes/jet/wing_l"},{"type":"minecraft:model","model":"warjet:item/jet/aileron_l"},{"type":"minecraft:model","model":"warjet:item/jet/flap_l"},{"type":"minecraft:model","model":"warjet:item/jet/missile_l1"},{"type":"minecraft:model","model":"warjet:item/jet/missile_l2"}]}}
