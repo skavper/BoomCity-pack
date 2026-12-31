@@ -45,7 +45,7 @@ float menuPixels = 1.0; // pixels of the screen for 1 on the page
 float menuSnap(float z) { return max(1.0, floor(z * menuPixels + 0.49)) / menuPixels; }
 bool menuArt(vec2 q, ivec2 from, ivec2 size) {
     ivec2 t = ivec2(floor(q));
-    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.5;
+    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.05;
 }
 int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
     q = (q - floor(o * menuPixels + 0.49) / menuPixels) / menuSnap(z);

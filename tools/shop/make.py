@@ -130,7 +130,8 @@ def main():
     add('city_wide',sized(mark(new(),'city',unit=283),281,62),110,111,283,1); add('jet_wide',None,110,111,283,3,'gear_jet'); button('get_wide',118,152,86,17)
     add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
     im=flat(46,24,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,24,1); add('news',flat(14,24,news),5,2,24,1)      # both have as much air below them, because of check()
-    im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
+    im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); im.putalpha(im.getchannel('A').point(lambda v:v and 20))      # so faint that a game without our shaders leaves the words out (it skips everything below a tenth)
+    pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
     im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))],1); pictures['start_none']=words(im,'Open',51,7,hx('ffffff'),1,2)
     for n in {'start','start_none',*(t[1] for t in todo)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
     sizes={}
