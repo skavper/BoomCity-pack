@@ -16,7 +16,7 @@ from models import render
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.dirname(HERE)); A=f'{ROOT}/pack/assets'
 # The id of the weapon in Arm.java of the plugin, and the model that people hold.
 WEAPONS={'basic_hammer':'boomcity:item/basic_hammer','hammer':'boomcity:item/sledgehammer','wrecker':'boomcity:item/wrecker','mega_hammer':'boomcity:item/mega_hammer','rocket':'boomweapons:item/rpg/full','missile':'boomweapons:item/rpg/full',
- **{n:f'boomweapons:item/{n}/full' for n in ('grenade','drum','quad','guided','cluster','mortar','inferno','drill','swarm','titan')},      # the launchers of tools/launchers.py in BoomCity
+ **{n:f'boomweapons:item/{n}/full' for n in ('grenade','drum','quad','guided','cluster','mortar','inferno','drill','swarm','titan','rail')},      # the launchers of tools/launchers.py in BoomCity
  'dynamite':'boomweapons:item/dynamite','big_bomb':'boomweapons:item/big_bomb'}
 # The model on the banner of the store, and how it is turned.
 JET=('warjet:item/jet/far',[20,125,0])
