@@ -7,7 +7,7 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/n0 to n7        the party list, one for each row: the box and the name
         hud/m0 to m7        the money in that row
         hud/head            the pixels of the heads
-        hud/sign            the same as r1, for text in the world
+        hud/sign            icons and letters for text in the world
 Everything of the party list is LEFT too low. text.vsh (BoomCity, weapons/tools) brings it to the left edge of the screen and
 keeps its colours. In a game without that shader the list is not there."""
 import json, sys
@@ -113,7 +113,8 @@ def main():
 
     for r in range(3):
         font(f"r{r + 1}", line(FIRST + 7 - TOP - STEP * r))
-    font("sign", line(11))
+    # In the world, glyphs on top of each other flicker. So there is no box here: the text display has its own background.
+    font("sign", [pic("icon_" + n, chr(0xE020 + i), 9, 8) for i, n in enumerate(ICONS)] + [ascii_at(7)])
     heads = []
     for r in range(ROWS):
         up = FIRST + 7 - TOP - ROW_STEP * r + LEFT
