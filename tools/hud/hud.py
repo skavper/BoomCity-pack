@@ -93,6 +93,8 @@ FACES = [
     (("6B1A0E", "FF9563", "F2653F", "C9422B"), {(2, 2): "k", (3, 3): "k", (6, 2): "k", (5, 3): "k", (3, 6): "k", (4, 5): "k", (5, 6): "k", (2, 7): "k", (6, 7): "k"}),
 ]
 SKULL = ["..xxxxx..", ".xwwwwwx.", "xwwwwwwwx", "xwrkwrkwx", "xwkkwkkwx", "xlllkllsx", ".xlllllx.", ".xlklklx.", "..xxxxx.."]
+# A steel beam that is cut, for the building box
+BEAM = ["lllll.lll", "sssso.sss", "..dd...d.", "..d...dd.", "llll.olll", "sssss.sss"]
 COIN = [".ygG.", "yyggG", "ygGgb", "yggGb", ".Ggb."]     # small, for the party list
 
 
@@ -222,6 +224,7 @@ def main():
     for n, g in ICONS.items():
         save("icon_" + n, icon(g, 12))
     save("coin", icon(COIN, 7))
+    save("beam", icon(BEAM, 11))
     for w in PIECES:                # white, the plugin gives it a colour. A little light at the top, darker at the bottom
         im = Image.new("RGBA", (w, STRIP))
         for y, c in enumerate((255, 236, 208, 172)):
@@ -266,7 +269,7 @@ def main():
         up = FIRST + 7 - TOP - STEP * (r - 1)
         font(f"b{r}", boxes("building", BUILDING, up) + [pic(f"bar{w}", chr(0xE011 + i), STRIP, up - 14) for i, w in enumerate(PIECES)]
              + [pic("tag_" + word.lower(), chr(0xE030 + i), 9, up - 3) for i, word in enumerate(TAGS)] + [pic(f"face{i + 1}", chr(0xE038 + i), 9, up - 20) for i in range(5)]
-             + [pic("hard", "\ue040", 5, up - 22), pic("coin", "\ue010", 7, up - 21), ascii_at(up - 4)])
+             + [pic("hard", "\ue040", 5, up - 22), pic("beam", "\ue041", 11, up - 19), pic("coin", "\ue010", 7, up - 21), ascii_at(up - 4)])
         font(f"c{r}", [ascii_at(up - 21)])
         font(f"d{r}", [{"type": "bitmap", "file": tex + "tiny.png", "height": 5, "ascent": up - 22, "chars": ["".join(TINY)]}])
     heads = []
@@ -293,6 +296,7 @@ def main():
     for i, n in enumerate(ICONS):
         table.append(f"icon {n} {icon(ICONS[n], 12).getbbox()[2]}")
     table.append(f"coin {icon(COIN, 7).getbbox()[2]}")
+    table.append(f"beam {icon(BEAM, 11).getbbox()[2]}")
     table.append("tags " + " ".join(str(tag(word).width) for word in TAGS))
     table.append("tiny " + "".join(TINY) + " " + " ".join(str(len(g[0]) + 1) for g in TINY.values()))
     widths = json.loads((ROOT / "tools/boomcity_ui/art/minecraft_widths.json").read_text())
