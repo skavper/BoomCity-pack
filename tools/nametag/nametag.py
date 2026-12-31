@@ -1,7 +1,7 @@
 """Draws the box of the nametags over players: python3 tools/nametag/nametag.py (needs Pillow), then python3 tools/build.py
 It writes font/hud/tag.json and textures/font/hud/tag/ in pack/assets/boomcity. Tags.java of BoomLobby puts the tag together.
 
-The left part of the box is white, so the plugin can give it the colour of the rank. The rest is black and see-through like all boxes
+The left part of the box, with the level, is white, so the plugin can give it the colour of the rank. The rest is black and see-through like all boxes
 on the screen (tools/hud/hud.py). Parts of a box lie next to each other and never on each other, because in the world that flickers.
 The box and the text are two text displays for the same reason."""
 import importlib.util, json
@@ -26,11 +26,11 @@ def main():
     for x, y, a in ((0, 0, 0), (1, 0, 140), (0, 1, 140)):
         for yy in (y, HIGH - 1 - y):
             left.putpixel((x, yy), (255, 255, 255, a))
-    parts = {"left": left, "right": dark["right"]}
+    parts = {"left": left, "right": dark["right"], "start": dark["left"]}
     parts |= {f"white{w}": Image.new("RGBA", (w, HIGH), (255, 255, 255, 255)) for w in hud.PIECES[:6]}
     parts |= {f"dark{w}": dark[f"mid{w}"] for w in hud.PIECES}
     providers = [json.loads((OUT / "font/hud/sign.json").read_text())["providers"][0]]       # the spaces
-    first = {"left": 0xE000, "right": 0xE001, "white": 0xE002, "dark": 0xE010}
+    first = {"left": 0xE000, "right": 0xE001, "start": 0xE00F, "white": 0xE002, "dark": 0xE010}
     for n, im in parts.items():
         im.save(pics / f"{n}.png")
         name = n.rstrip("0123456789")
