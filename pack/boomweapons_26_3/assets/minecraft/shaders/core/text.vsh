@@ -65,7 +65,7 @@ bool isHidden(int mark, vec2 window) {
 // ===== SMOOTH HUD: text that moves by itself in every frame. Smooth.java makes it =====
 // The font puts the text 10000 pixels too low for each side number, so normal text can never be taken for smooth text.
 //   side 1 = middle of the screen, 2 = right edge, 3 = left edge. 4 is the party list, which only goes to the left edge,
-//   and 5 the server box of operators, which only goes to the right edge. 6 is the list of broken blocks
+//   and 5 the server box of operators, which only goes to the right edge. 6 is the list of broken blocks, 7 and 8 the level bar
 // boomweapons:space puts it 4096 * band too far right.  band = look + 8 * easing
 // The colour is not a colour, it holds the move:
 //   red   = start: world game time modulo 240, or 255 = stands still
@@ -153,11 +153,46 @@ vec4 feedText(inout vec3 pos, vec4 mark, float middle) {
     return color;
 }
 
+// ===== LEVEL BAR: the box with the level and the XP, at the bottom in the middle. Hud.java of BoomVoxels makes it =====
+// Side 7 = the box and the words, with their real colours. Side 8 = the full bar, which is cut off where the XP end. 2000 pixels lower is the shine
+// that runs over it all the time, and 4000 lower the white flash of what is new. The colour of all three holds the move:
+//   red = start, the same as above.  green = pixels of the bar at the start.  blue = at the end
+// The font puts everything as far over the bottom as it says, and what is above the hotbar of the lobby 500 pixels lower.
+// In windows this wide the box would touch the buttons left of the ammo box, so there it sits higher.
+const float LEVEL_TICKS = 10.0, LEVEL_FLASH = 20.0, LEVEL_WIDE = 182.0;
+const float LEVEL_SHINE = 28.0, LEVEL_EVERY = 60.0, LEVEL_RUNS = 36.0;     // how wide the shine is, and in ticks how often it comes and how long it runs
+const vec2 LEVEL_TIGHT = vec2(400.0, 475.0);
+const float LEVEL_LIFT = 26.0;
+
+// what: 0 = the full bar, 1 = the shine, 2 = the flash
+void levelBar(int what, inout vec3 pos, inout vec2 uv, inout vec4 color) {
+    ivec3 m = ivec3(round(color.rgb * 255.0));
+    float age = mod(GameTime * 24000.0 - float(m.r), SMOOTH_CLOCK);
+    if (age > SMOOTH_EARLY) age = 0.0;
+    if (m.r >= 240) age = 1000.0;
+    float start = 0.0, end = mix(float(m.g), float(m.b), smoothEase(0, clamp(age / LEVEL_TICKS, 0.0, 1.0)));
+    float wide = LEVEL_WIDE, at = 0.0;
+    if (what == 1) {
+        wide = LEVEL_SHINE;
+        at = mix(-LEVEL_SHINE, LEVEL_WIDE, min(mod(GameTime * 24000.0, LEVEL_EVERY) / LEVEL_RUNS, 1.0));
+    }
+    if (what == 2) {
+        start = min(float(m.g), end);
+        color.a *= 1.0 - clamp(age / LEVEL_FLASH, 0.0, 1.0);
+    }
+    color.rgb = vec3(1.0);
+    // Only what lies between start and end is seen. Minecraft puts the letters in pictures of 256 x 256.
+    float side = (gl_VertexIndex & 3) >= 2 ? wide : 0.0, to = clamp(at + side, start, end);
+    pos.x += to - side;
+    uv.x += (to - at - side) / 256.0;
+}
+
 #endif
 // ===== end of SMOOTH HUD =====
 
 void main() {
     vec3 pos = Position;
+    vec2 uv = UV0;
     vec4 textColor = Color;
 #ifndef AFFECTED_BY_FOG_AND_LIGHT
     if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
@@ -207,6 +242,21 @@ void main() {
             toRight = true;
             toLeft = false;
         }
+        // LEVEL BAR
+        if (side == 7 || side == 8) {
+            vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
+            pos = Position;
+            pos.y -= SMOOTH_LOW * float(side);
+            int what = pos.y > 3000.0 ? 2 : pos.y > 1000.0 ? 1 : 0;
+            pos.y -= 2000.0 * float(what);
+            bool lobby = pos.y > 200.0;
+            if (lobby) pos.y -= 500.0;
+            else if (window.x >= LEVEL_TIGHT.x && window.x < LEVEL_TIGHT.y) pos.y -= LEVEL_LIFT;
+            pos.y += floor(window.y + 0.01);
+            textColor = Color;
+            if (side == 8) levelBar(what, pos, uv, textColor);
+            toRight = toLeft = false;
+        }
         if (toRight || toLeft) {
             float guiWidth = 2.0 / ProjMat[0][0];
             float toEdge = floor(guiWidth * 0.5 + 0.01); // from the middle of the screen to the edge
@@ -225,5 +275,5 @@ void main() {
 #else
     vertexColor = textColor;
 #endif
-    texCoord0 = UV0;
+    texCoord0 = uv;
 }
