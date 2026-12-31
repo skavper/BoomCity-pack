@@ -39,9 +39,6 @@ layout(location = 5) out vec2 texCoord0;
 layout(location = 6) out vec2 texCoordGlint;
 #endif
 
-const int WW_FIRST[11] = int[11](518144, 518224, 525504, 526464, 528384, 530144, 531904, 535824, 540544, 568480, 596416);
-const int WW_COUNT[11] = int[11](1, 91, 12, 24, 22, 22, 49, 59, 97, 97, 97);
-const int WW_PARTS[11] = int[11](10, 10, 10, 10, 10, 10, 10, 10, 36, 36, 36);
 const mat3 WW_HAND = mat3(0.0267729, 0.0000005, -0.0023401, 0.0001016, 0.0268494, 0.0011681, 0.0023379, -0.0011725, 0.0267474);      // from the RPG's own measure to the eye
 const vec3 WW_HAND_AT = vec3(0.358610, -0.582193, -0.914077);
 const vec3 WW_DOT = vec3(0.359829, -0.260000, -0.900060);        // where the tiny dot is, in front of the eye
@@ -72,13 +69,19 @@ void ww_moment(ivec2 sprite, int at, out vec3 p, out vec4 q, out vec3 s) {
     s = vec3(c[6].r * 256 + c[6].g, c[6].b * 256 + c[7].r, c[7].g * 256 + c[7].b) / 65535.0 * 32.0;
 }
 
+// The first row of the picture says for each animation: where it starts, how many moments, how many parts.
+ivec3 ww_clip(ivec2 sprite, int clip) {
+    ivec3 a = ww_read(sprite + ivec2(clip * 2, 0)), b = ww_read(sprite + ivec2(clip * 2 + 1, 0));
+    return ivec3(a.r * 65536 + a.g * 256 + a.b, b.r * 256 + b.g, b.b);
+}
+
 // Where a part is, some seconds into an animation.
-void ww_pose(ivec2 sprite, int clip, int bone, float seconds, out vec3 p, out vec4 q, out vec3 s) {
-    float f = clamp(seconds * float(30), 0.0, float(WW_COUNT[clip] - 1));
+void ww_pose(ivec2 sprite, ivec3 clip, int bone, float seconds, out vec3 p, out vec4 q, out vec3 s) {
+    float f = clamp(seconds * float(30), 0.0, float(clip.y - 1));
     int i = int(f);
-    int j = min(i + 1, WW_COUNT[clip] - 1);
-    int step = WW_PARTS[clip] * 8;
-    int start = WW_FIRST[clip] + bone * 8;
+    int j = min(i + 1, clip.y - 1);
+    int step = clip.z * 8;
+    int start = clip.x + bone * 8;
     vec3 p2, s2;
     vec4 q2;
     ww_moment(sprite, start + i * step, p, q, s);
@@ -102,17 +105,39 @@ void main() {
 
     vec2 size = vec2(textureSize(Sampler0, 0));
     ivec2 at = ivec2(floor(UV0 * size));
-    if (ww_read(at) == ivec3(87, 65, 82) && ww_read(at + ivec2(1, 0)) == ivec3(82, 80, 71)) {
-        ivec3 c[9];
-        for (int i = 2; i < 9; i++) {
-            c[i] = ww_read(at + ivec2(i, 0));
-        }
+    ivec3 sign = ww_read(at);
+    bool arm = false, dot = false;
+    ivec3 c[9];
+    if (sign == ivec3(87, 65, 82)) {
+        dot = ww_read(at + ivec2(1, 0)) == ivec3(82, 80, 71);
+    } else if (sign == ivec3(65, 82, 77)) {
+        c[3] = ww_read(at + ivec2(2, 0));
+        dot = arm = (c[3].b & 7) == 5;
+    }
+    if (dot) {
+        c[2] = ww_read(at + ivec2(arm ? 1 : 2, 0));
         ivec2 sprite = at - ivec2(c[2].r * 16 + c[2].g / 16, (c[2].g % 16) * 256 + c[2].b);
-        vec3 local = vec3(ww_part(c[3].r, c[3].g), ww_part(c[3].b, c[4].r), ww_part(c[4].g, c[4].b)) * 64.0;
-        int bone = c[5].r;
-        int flags = c[5].g;
-        vec2 place = vec2(c[6].r * 256 + c[6].g, c[6].b * 256 + c[7].r) / 32.0;
-        vec3 facing = vec3(c[8]) / 127.0 - 1.0;
+        vec3 local, facing;
+        vec2 place;
+        int bone = 0, flags = 1;
+        if (arm) {          // one pixel of an arm, see arm_grid() in smooth.py
+            int way = c[3].r & 7;
+            vec3 grid = vec3(c[3].g >> 5, c[3].g >> 1 & 15, c[3].b >> 5);
+            vec2 more = vec2(c[3].b >> 4 & 1, c[3].b >> 3 & 1) * 0.06 - 0.03;       // a bit bigger, so there are no thin gaps
+            grid += way == 4 ? vec3(more.x, 0.0, more.y) : way > 1 ? vec3(0.0, more.y, more.x) : vec3(more, 0.0);
+            local = vec3((c[3].g & 1) == 1 ? 1.5 : 2.0, 10.0, 2.0) - grid;
+            facing = way == 0 ? vec3(0.0, 0.0, -1.0) : way == 1 ? vec3(0.0, 0.0, 1.0) : way == 2 ? vec3(1.0, 0.0, 0.0) : way == 3 ? vec3(-1.0, 0.0, 0.0) : vec3(0.0, -1.0, 0.0);
+            place = vec2(float(1024) - 0.5, 0.5);
+        } else {
+            for (int i = 3; i < 9; i++) {
+                c[i] = ww_read(at + ivec2(i, 0));
+            }
+            local = vec3(ww_part(c[3].r, c[3].g), ww_part(c[3].b, c[4].r), ww_part(c[4].g, c[4].b)) * 64.0;
+            bone = c[5].r;
+            flags = c[5].g;
+            place = vec2(c[6].r * 256 + c[6].g, c[6].b * 256 + c[7].r) / 32.0;
+            facing = vec3(c[8]) / 127.0 - 1.0;
+        }
 
         ivec3 told = ivec3(round(Color.rgb * 255.0));
         int clip = told.r / 16;
@@ -122,16 +147,31 @@ void main() {
         float t = mod(now - float(since), 3000.0);
         t = t > 2900.0 ? 0.0 : t / 20.0;
         bool world = (flags & 2) != 0;
-        bool arm = (flags & 16) != 0;
         if (arm) {          // the colour is a pixel of the skin (5, 6 and 5 bits) and a shorter start time
-            clip = c[5].b;
+            clip = c[3].r >> 4;
             extra = 0;
             t = mod(now - float(told.b), 250.0);
             t = t > 240.0 ? 0.0 : t / 20.0;
         }
-        if (clip >= 11 || world != (WW_PARTS[clip] != 10)) {
+        ivec3 info = ivec3(0);
+        if (clip < 11 && world == (clip >= 8)) {
+            info = ww_clip(sprite, clip);
+        }
+        if (info.y == 0) {
             clip = 0;
             t = 0.0;
+            info = ww_clip(sprite, 0);
+        }
+        if (arm) {
+            bone = info.z - 2 + (c[3].r >> 3 & 1);      // the arms are the last two parts
+        } else if (!world && (flags & 32) != 0 && extra >> 2 <= c[7].g) {
+            local = vec3(0.0);                          // this round is gone
+        }
+        if (!arm && !world && c[7].b > 0) {             // a drum turns by one place for each round
+            float a = float(extra >> 2) * 6.2831853 / float(c[7].b);
+            mat3 r = mat3(cos(a), sin(a), 0.0, -sin(a), cos(a), 0.0, 0.0, 0.0, 1.0);
+            local = r * local;
+            facing = r * facing;
         }
 
         if (!world && (extra & 2) != 0) {
@@ -140,7 +180,7 @@ void main() {
 
         vec3 p, s;
         vec4 q;
-        ww_pose(sprite, clip, bone, t, p, q, s);
+        ww_pose(sprite, info, bone, t, p, q, s);
         if (world && clip == 0) {
             s = vec3(0.0);
         }
@@ -159,7 +199,7 @@ void main() {
             normal = r * facing;
         } else {
             // The RPG always sways a little, also during the other animations. So there is no jump between them.
-            ww_pose(sprite, 1, 0, mod(now, 60.0) / 20.0, p, q, s);
+            ww_pose(sprite, ww_clip(sprite, 1), 0, mod(now, 60.0) / 20.0, p, q, s);
             v = p + ww_turn(q, v - vec3(0.000, 10.000, 9.000));
             facing = ww_turn(q, facing);
             vec3 hand = seen - WW_DOT;
