@@ -154,20 +154,37 @@ vec4 feedText(inout vec3 pos, vec4 mark, float middle) {
 }
 
 // ===== LEVEL BAR: the box with the level and the XP, at the bottom in the middle. Hud.java of BoomVoxels makes it =====
-// Side 7 = the box and the words, with their real colours. Side 8 = the full bar, which is cut off where the XP end. Its colour holds the move:
+// Side 7 = the box and the words, with their real colours. Side 8 = the full bar, which is cut off where the XP end. 2000 pixels lower is the shine
+// that runs over it all the time, and 4000 lower the white flash of what is new. The colour of all three holds the move:
 //   red = start, the same as above.  green = pixels of the bar at the start.  blue = at the end
 // The font puts everything as far over the bottom as it says, and what is above the hotbar of the lobby 500 pixels lower.
 // In windows this wide the box would touch the buttons left of the ammo box, so there it sits higher.
-const float LEVEL_TICKS = 10.0, LEVEL_WIDE = 182.0;
+const float LEVEL_TICKS = 10.0, LEVEL_FLASH = 20.0, LEVEL_WIDE = 182.0;
+const float LEVEL_SHINE = 28.0, LEVEL_EVERY = 60.0, LEVEL_RUNS = 36.0;     // how wide the shine is, and in ticks how often it comes and how long it runs
 const vec2 LEVEL_TIGHT = vec2(400.0, 475.0);
 const float LEVEL_LIFT = 26.0;
 
-float levelBar(vec4 mark) {
-    ivec3 m = ivec3(round(mark.rgb * 255.0));
-    if (m.r >= 240) return float(m.b);
+// what: 0 = the full bar, 1 = the shine, 2 = the flash
+void levelBar(int what, inout vec3 pos, inout vec2 uv, inout vec4 color) {
+    ivec3 m = ivec3(round(color.rgb * 255.0));
     float age = mod(GameTime * 24000.0 - float(m.r), SMOOTH_CLOCK);
     if (age > SMOOTH_EARLY) age = 0.0;
-    return mix(float(m.g), float(m.b), smoothEase(0, clamp(age / LEVEL_TICKS, 0.0, 1.0)));
+    if (m.r >= 240) age = 1000.0;
+    float start = 0.0, end = mix(float(m.g), float(m.b), smoothEase(0, clamp(age / LEVEL_TICKS, 0.0, 1.0)));
+    float wide = LEVEL_WIDE, at = 0.0;
+    if (what == 1) {
+        wide = LEVEL_SHINE;
+        at = mix(-LEVEL_SHINE, LEVEL_WIDE, min(mod(GameTime * 24000.0, LEVEL_EVERY) / LEVEL_RUNS, 1.0));
+    }
+    if (what == 2) {
+        start = min(float(m.g), end);
+        color.a *= 1.0 - clamp(age / LEVEL_FLASH, 0.0, 1.0);
+    }
+    color.rgb = vec3(1.0);
+    // Only what lies between start and end is seen. Minecraft puts the letters in pictures of 256 x 256.
+    float side = (gl_VertexIndex & 3) >= 2 ? wide : 0.0, to = clamp(at + side, start, end);
+    pos.x += to - side;
+    uv.x += (to - at - side) / 256.0;
 }
 
 #endif
@@ -246,19 +263,14 @@ void main() {
             vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
             pos = Position;
             pos.y -= SMOOTH_LOW * float(side);
+            int what = pos.y > 3000.0 ? 2 : pos.y > 1000.0 ? 1 : 0;
+            pos.y -= 2000.0 * float(what);
             bool lobby = pos.y > 200.0;
             if (lobby) pos.y -= 500.0;
             else if (window.x >= LEVEL_TIGHT.x && window.x < LEVEL_TIGHT.y) pos.y -= LEVEL_LIFT;
             pos.y += floor(window.y + 0.01);
             textColor = Color;
-            if (side == 8) {
-                textColor.rgb = vec3(1.0);
-                if ((gl_VertexIndex & 3) >= 2) {
-                    float cut = LEVEL_WIDE - levelBar(Color);
-                    pos.x -= cut;
-                    uv.x -= cut / 256.0;       // Minecraft puts the letters in pictures of 256 x 256
-                }
-            }
+            if (side == 8) levelBar(what, pos, uv, textColor);
             toRight = toLeft = false;
         }
         if (toRight || toLeft) {

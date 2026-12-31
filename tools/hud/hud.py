@@ -52,7 +52,8 @@ ICONS = {
 }
 # The level bar. Everything of it is LEVEL too low and the part that fills FILL, and in the lobby another HIGHER. text.vsh brings it to the bottom.
 LEVEL, FILL, HIGHER = -70000, -80000, -500
-PANEL, BAR = (190, 22), (182, 5)
+PANEL, BAR, SHINE = (190, 22), (182, 5), 28
+SHINE_LOW, FLASH_LOW = -2000, -4000      # these two are the same place, but text.vsh has to know them
 BAR_AT = 29                      # the top of the bar is this far over the bottom, exactly like Minecraft's XP bar
 ABOVE = 15                       # and this much higher in the lobby, where our hotbar ends 32 over the bottom
 GOLDS = ["FFF0A8", "FFD95A", "FFC52E", "F0A51C", "C9790F"]
@@ -87,7 +88,7 @@ def box(h):
             **{f"mid{w}": Image.new("RGBA", (w, h), (0, 0, 0, BLACK)) for w in PIECES}}
 
 
-def panel(gold):
+def panel():
     """The box of the level, with an empty groove for the bar."""
     w, h = PANEL
     im = Image.new("RGBA", PANEL, (0, 0, 0, BLACK))
@@ -96,11 +97,6 @@ def panel(gold):
         for y in range(BAR[1]):
             corner = x in (0, BAR[0] - 1) and y in (0, BAR[1] - 1)
             im.putpixel((left + x, top + y), (0, 0, 0, BLACK) if corner else (66, 69, 80, 235) if y else (42, 44, 52, 240))
-    if gold:
-        for x in range(w):
-            for y in range(h):
-                if x in (0, w - 1) or y in (0, h - 1):
-                    im.putpixel((x, y), rgba("FFD24A"))
     for x, y, a in ((0, 0, 0), (1, 0, .55), (0, 1, .55)):
         for xx in (x, w - 1 - x):
             for yy in (y, h - 1 - y):
@@ -109,13 +105,23 @@ def panel(gold):
     return im
 
 
-def fill():
+def shine():
+    """A slanted light that runs over the full bar. Soft in front and behind."""
+    im = Image.new("RGBA", (SHINE, BAR[1]))
+    for y in range(BAR[1]):
+        for x in range(SHINE):
+            far = abs(x - (SHINE - 1) / 2 + (y - 2) * 1.5) / 10
+            im.putpixel((x, y), (255, 255, 255, max(1, round(190 * (1 - far)) if far < 1 else 0)))
+    return im
+
+
+def fill(white=False):
     """The full bar. text.vsh cuts it off where the XP end."""
     im = Image.new("RGBA", BAR)
     for y, c in enumerate(GOLDS):
         for x in range(BAR[0]):
             if not (x in (0, BAR[0] - 1) and y in (0, BAR[1] - 1)):
-                im.putpixel((x, y), rgba(c))
+                im.putpixel((x, y), rgba("FFFFFF" if white else c))
     return im
 
 
@@ -175,14 +181,15 @@ def main():
                           "chars": ["".join(chr(first + i) for i in range(8))]})
     font("head", heads)
 
-    save("level", panel(False))
-    save("level_up", panel(True))
+    save("level", panel())
     save("level_fill", fill())
+    save("level_flash", fill(True))
+    save("level_shine", shine())
     for name, more in (("level", 0), ("level_high", ABOVE + HIGHER)):
         # A glyph at the top of the first boss bar with this ascent is `over` pixels over the bottom, when text.vsh has moved it.
         up = lambda over: FIRST + 7 + over + more
-        font(name, [pic("level", "\ue000", PANEL[1], up(BAR_AT + 13) + LEVEL), pic("level_up", "\ue001", PANEL[1], up(BAR_AT + 13) + LEVEL),
-                    pic("level_fill", "\ue002", BAR[1], up(BAR_AT) + FILL), ascii_at(up(BAR_AT + 10) + LEVEL)])
+        font(name, [pic("level", "\ue000", PANEL[1], up(BAR_AT + 13) + LEVEL), pic("level_flash", "\ue001", BAR[1], up(BAR_AT) + FILL + FLASH_LOW),
+                    pic("level_fill", "\ue002", BAR[1], up(BAR_AT) + FILL), pic("level_shine", "\ue003", BAR[1], up(BAR_AT) + FILL + SHINE_LOW), ascii_at(up(BAR_AT + 10) + LEVEL)])
 
     for i, n in enumerate(ICONS):
         table.append(f"icon {n} {icon(ICONS[n], 12).getbbox()[2]}")
