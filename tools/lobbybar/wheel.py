@@ -123,4 +123,4 @@ PICTURES = {"wheel": slices, "wheel_rim": rim, "wheel_hub": hub, "wheel_frame": 
 
 def lamps(on):
     """Every third lamp of 24, on the ring. The same one turned a little is the next."""
-    return [((x * 16 - .36, 16 - y * 16 - .36, 8), (x * 16 + .36, 16 - y * 16 + .36, 9.1), "lit" if on else "unlit") for x, y in around(8, .459)]
+    return [((x * 16 - .28, 16 - y * 16 - .28, 8), (x * 16 + .28, 16 - y * 16 + .28, 8.8), "lit" if on else "unlit") for x, y in around(8, .459)]

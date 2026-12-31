@@ -114,7 +114,7 @@ CROWN += [((6.9, .95, 13), (9.1, 2.75, 13.2), "honey"), ((7.2, 1.15, 13.2), (8.8
 CROWN += mirror([((4.3, 1.15, 13), (5.9, 2.45, 13.2), "honey"), ((4.6, 1.35, 13.2), (5.6, 2.25, 13.45), "cyan"), ((2.7, 1.1, 7.2), (3, 2.6, 8.8), "red")])
 
 MODELS = {
-    "podium1": plinth(1, 31, "gold", "honey", "sun"), "podium2": plinth(2, 26, "silver", "chrome", "frost"), "podium3": plinth(3, 22, "bronze", "copper", "peach"),
+    "podium2": plinth(2, 26, "silver", "chrome", "frost"), "podium3": plinth(3, 22, "bronze", "copper", "peach"),
     "crown": CROWN,
     # where the Roof Run starts: a steel plate with lamps, and an arrow on green tread
     "start": [((-6, 0, -6), (22, .6, 22), "night"), ((-5.4, .6, -5.4), (21.4, .9, 21.4), "coal"), ((-3.4, .9, -3.4), (19.4, 1.1, 19.4), "leaf"), ((-2.8, 1.1, -2.8), (18.8, 1.2, 18.8), "green")]
@@ -131,8 +131,8 @@ MODELS = {
 
 # made in Gennie: which model, which part of it, and how high its foot is there (a lid has its own foot). Fun.java has the same heights.
 MADE = {"cup": ("trophy", None, 0), "crate": ("crate", "", 0), "crate_lid": ("crate", "lid", 10), "gift": ("gift", "", 0), "gift_lid": ("gift", "lid", 12),
-        "bomb": ("bomb", None, 0), "ball": ("ball", None, 0), "pad": ("pad", None, 0), "stand": ("stand", None, 0)}
-DENSE = {"podium1": 1.5, "podium2": 1.5, "podium3": 1.5, "start": 1.5, "crown": 2, "lamps_on": 2, "lamps_off": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
+        "bomb": ("bomb", None, 0), "ball": ("ball", None, 0), "pad": ("pad", None, 0), "stand": ("stand", None, 0), "podium1": ("podium1", None, 0)}
+DENSE = {"podium2": 1.5, "podium3": 1.5, "start": 1.5, "crown": 2, "lamps_on": 2, "lamps_off": 2, "post": 1.5}      # pixels in a unit, more for what is bigger in the game or smaller than a block
 
 
 def put(name, elements, texture):
