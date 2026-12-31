@@ -11,7 +11,7 @@ later line: layer 0 (background) on the first line, 1 (boxes), 2 (pictures, butt
 y 31, layer 2 at 22, text at 13. Nothing over 256 x 256."""
 import json,math,os,shutil,sys
 import numpy as np
-from PIL import Image,ImageDraw,ImageFilter,ImageEnhance
+from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageEnhance
 from models import render
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.dirname(HERE)); A=f'{ROOT}/pack/assets'
 # The id of the weapon in Arm.java of the plugin, and the model that people hold.
@@ -54,8 +54,6 @@ class Art:
         def lay(m,c): L=Image.new('RGBA',(w,h),c[:3]+(255,)); L.putalpha(Image.fromarray((m*c[3]).round().astype('uint8'))); s.im.alpha_composite(L,(x0,y0))
         if fill: lay(shape(0),fill)
         if line: lay(np.clip(shape(0)-shape(u),0,1),line)
-    def poly(s,pts,c):
-        L=Image.new('L',(s.im.width*4,s.im.height*4)); ImageDraw.Draw(L).polygon([(x*s.k*4,y*s.k*4) for x,y in pts],fill=c[3]); q=Image.new('RGBA',s.im.size,c); q.putalpha(L.resize(s.im.size,Image.BOX)); s.im.alpha_composite(q)
     def put(s,im,x,y): s.im.alpha_composite(im,(max(0,round(x*s.k)),max(0,round(y*s.k))))
     def mid(s,im,x,y): s.put(im,x-im.width/2/s.k,y-im.height/2/s.k)
 def glow(k,w,h,cx,cy,rx,ry,c,a):
@@ -132,7 +130,8 @@ def panel(p,w,h,c):
 def banner(p,h,top):
     z=p.k; b=city(p.u).crop((round(8*z),round(top*z),round(8*z)+p.im.width,round(top*z)+p.im.height)).filter(ImageFilter.GaussianBlur(1.2*p.u)); v=np.zeros((*b.size[::-1],4)); v[...,:3]=(12,13,18); v[...,3]=np.interp(np.linspace(0,1,b.width),[0,.45,.62,1],[205,50,30,170])
     b.alpha_composite(Image.fromarray(v.astype('uint8'),'RGBA')); p.put(b,0,0); j=jet(200,98,p.u) if h>100 else jet(140,53,p.u)
-    big=h>100; p.put(glow(p.u,304,h,140 if big else 158,h*.62,130 if big else 90,h*.55,hx('ffd9a0'),95),0,0); p.mid(j,132 if big else 156,h*.60 if big else h*.5); p.box(206,h-38,100,12,DARK)
+    big=h>100; p.put(glow(p.u,304,h,140 if big else 158,h*.62,130 if big else 90,h*.55,hx('ffd9a0'),95),0,0); p.mid(j,132 if big else 156,h*.60 if big else h*.5)
+    m=Art(p.u,w=304,h=h); m.box(0,0,304,h,(0,0,0,255)); p.im.putalpha(ImageChops.multiply(p.im.getchannel('A'),m.im.getchannel('A'))); p.box(0,0,304,h,None,hx(GLOWS['gold'],150))
 def pieces(k):
     """name: (picture, layer, how far its corner is from the place that the plugin names)"""
     o={}; add=lambda n,layer,w,h,f:o.update({n:(draw(k,w,h,f),layer,0,0)})
@@ -153,7 +152,7 @@ def pieces(k):
     for w in WEAPONS:                                                                   # these are placed by their middle
         for n,(x,y) in {'slot':(50,24),'card':(80,32),'big':(92,36),'icon':(18,15)}.items(): im=weapon(w,x,y,k,n!='icon'); o[f'{n}_{w}']=(im,2,-(im.width//2),-(im.height//2))
     c=coin(k,13); o['icon_coin']=(c,2,-(c.width//2),-(c.height//2))
-    for w in(*WEAPONS,*STORE): im=pile(STORE[w],56,34,k) if w in STORE else weapon(w,56,30,k); o['store_'+w]=(im,2,-(im.width//2),-(im.height//2))
+    for w in(*WEAPONS,*STORE): im=pile(STORE[w],56 if isinstance(STORE[w][0],int) else 44,34,k) if w in STORE else weapon(w,56,30,k); o['store_'+w]=(im,2,-(im.width//2),-(im.height//2))
     return o
 
 def small(im):

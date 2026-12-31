@@ -18,7 +18,9 @@ Without a picture the menu still works, the place of the weapon is just empty. A
 - **The city** in `city/` is a picture of `boom_city.schem`. `city/picture.py` makes it again, for another place or another map.
 
 - **The jet** on the banner of the store is `JET` in `menu.py`. The pictures of the packs are `STORE`, by the names in the plugin's `config.yml`.
-- **The letters** are Oswald, in `font/`. It may be used and shared freely, see `font/OFL.txt`.
+- **The look** is that of the boxes on the screen (`tools/hud/hud.py`): see-through black with round corners, gold for what is chosen, green to buy.
+  All words are written by the plugin, none are in the pictures.
+- **The letters** are Minecraft's own: the fonts point at the game's `ascii.png`. Before BoomVoxels 1.6 they were Oswald, which is still in `font/`.
 
 `font/menu/` and `textures/font/menu/` belong to BoomVoxels 1.3, `font/ui/` and `textures/font/ui/` to the ones before. They can go when no
 server runs those any more.
