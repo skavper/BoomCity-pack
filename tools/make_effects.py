@@ -38,6 +38,28 @@ for level, cover in enumerate((.26, .47, .66, .82)):
         put(f'{fx}/models/soot/{level}_{v}.json', {'textures': {'a': f'boomfx:block/soot_{level}_{v}', 'particle': '#a'}, 'elements': [
             {'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': {n: {'texture': '#a'} for n in ('up', 'down', 'north', 'south', 'east', 'west')}}]})
         put(f'{fx}/items/soot/{level}_{v}.json', {'model': {'type': 'model', 'model': f'boomfx:soot/{level}_{v}'}})
+# Pieces of wall: several blocks in one model, each with its own full picture, so a big fall needs fewer moving things.
+# tools/walls.json says which textures a block has: down, up, north, south, east, west.
+walls = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'walls.json')))
+SIDES = ('down', 'up', 'north', 'south', 'east', 'west')
+BOXES = [(3,3,1), (3,1,3), (1,3,3), (2,2,2), (2,2,1), (2,1,2), (1,2,2), (3,1,1), (1,3,1), (1,1,3), (2,1,1), (1,2,1), (1,1,2)]
+for w, h, d in BOXES:
+    n, o = (w, h, d), [8 - 8 * v for v in (w, h, d)]; parts = []
+    for axis, low, high in ((1, 'down', 'up'), (2, 'north', 'south'), (0, 'west', 'east')):
+        a, b = [i for i in range(3) if i != axis]
+        for i in range(n[a]):
+            for j in range(n[b]):
+                for side, at in ((low, 0), (high, n[axis])):
+                    lo = [0] * 3; lo[axis] = o[axis] + 16 * at; lo[a] = o[a] + 16 * i; lo[b] = o[b] + 16 * j
+                    hi = list(lo); hi[a] += 16; hi[b] += 16
+                    parts.append({'from': lo, 'to': hi, 'faces': {side: {'texture': '#' + side, 'uv': [0, 0, 16, 16]}}})
+    put(f'{fx}/models/box/{w}{h}{d}.json', {'gui_light': 'side', 'elements': parts})
+for b, t in walls.items():
+    tex = {s: 'minecraft:block/' + x for s, x in zip(SIDES, t)}; tex['particle'] = tex['north']
+    for w, h, d in BOXES: put(f'{fx}/models/wall/{b}/{w}{h}{d}.json', {'parent': f'boomfx:box/{w}{h}{d}', 'textures': tex})
+    model = lambda i: {'type': 'model', 'model': f'boomfx:wall/{b}/%d%d%d' % BOXES[i]}
+    put(f'{fx}/items/wall/{b}.json', {'model': {'type': 'range_dispatch', 'property': 'custom_model_data', 'index': 0,
+        'entries': [{'threshold': i, 'model': model(i)} for i in range(len(BOXES))], 'fallback': model(0)}})
 mats = sorted(f[:-5] for f in os.listdir(f'{pack}/boom/items'))
 for b in mats:
     t = f'boom:block/{b}'
