@@ -9,10 +9,11 @@ from make import DROP,mark,new,tiny
 A=f'{ROOT}/pack/assets/boomlobby'; FONT,TEX=f'{A}/font/shop',f'{A}/textures/font/shop'; REPO=sys.argv[1] if len(sys.argv)>1 else f'{ROOT}/../boomcity'
 make.KINDS.update(shop=40,shoptab=41,box=42,city=43,stat=44,button=45,part=46,quest=47,item=48,start=49,gear=50)
 W,H=400,179
-# How much bigger than 1, and how big a window has to be for it, in interface pixels. The first one is for windows that are nearly square. SHOP_SIZES in text.vsh has the
+# How much bigger than 1, and how big a window has to be for it, in interface pixels. The first one is for windows that are nearly square. It is
+# 300 wide, because the game takes no clicks closer to the edge of the window than 10. SHOP_SIZES in text.vsh has the
 # same numbers. old: which size the changelog and the city menu have there.
-SIZES={'t':(.8,320,240,0),'s':(1,420,240,0),'b':(1.15,480,264,0),'m':(1.5,620,335,1),'l':(2,820,425,2),'h':(2.4,980,497,3)}
-LETTER={'t':.8,'s':1,'b':1,'m':1.5,'l':2,'h':2}         # how big the letters are. Whole numbers are the sharpest
+SIZES={'t':(.75,320,240,0),'s':(1,420,240,0),'b':(1.15,480,264,0),'m':(1.5,620,335,1),'l':(2,820,425,2),'h':(2.4,980,497,3)}
+LETTER={'t':.75,'s':1,'b':1,'m':1.5,'l':2,'h':2}         # how big the letters are. Whole numbers are the sharpest
 # The weapons in the order of the shop: Arm.java. A new one goes in here, in gear.py and in tools/menus.
 GUNS=('starter','grenade','rocket','drum','mortar','quad','missile','guided','cluster','inferno','drill','swarm','titan','rail'); BOMBS=('dynamite','big_bomb'); HAMMERS=('basic_hammer','hammer','wrecker','mega_hammer')
 CARDS=((39,41),(100,62),(203,62))                       # the three shapes in SHOP_CARD
@@ -55,7 +56,7 @@ $ .#### #.#.. .###. ..#.# ####.
 £ .##. .#.. ###. .#.. ####
 ' # # . . .'''
 EXTRA=dict((l[0],l[2:].split()) for l in EXTRA.split('\n')); PIXEL={**PIXEL,**EXTRA}; TINY={**TINY,**{l[0]:l[2:].split() for l in EXTRA_TINY.split('\n')}}
-CELL,ROWS=60,range(-27,12)                              # letters have a lot of room below them, so a text can be drawn from a line further down, and lies on top. ROWS: how far from it
+CELL,ROWS=60,range(-27,14)                              # letters have a lot of room below them, so a text can be drawn from a line further down, and lies on top. ROWS: how far from it
 hx=lambda s,a=255:(*(int(s[i:i+2],16) for i in(0,2,4)),a)
 def sized(im,w,h): im.putpixel((252,255),(w%256,w//256,h,255)); return im
 def gear(name,place=0,shape=0,kind=0):
@@ -140,14 +141,15 @@ def main():
         json.dump({'providers':out},open(f'{FONT}/{size}.json','w'),separators=(',',':'))
         sizes[size]={'k':k,'drop':DROP(k),'lines':lines,'old':old,'letter':LETTER[size],'pieces':info}
     out=[]; info={}
+    # + 4: that is where the lines of text are that get the clicks.
     for i,(n,(y0,y1,z)) in enumerate([*START.items(),('none',(*NONE[:2],1))]):
-        f='start_none' if n=='none' else 'start'; high=26 if n=='none' else round(304*z); mid=(y0+y1)/2; top=round(mid-13 if n=='none' else mid-25*z)-4; line=1 if n=='none' else 0
+        f='start_none' if n=='none' else 'start'; high=26 if n=='none' else round(304*z); mid=(y0+y1)/2+4; top=round(mid-13 if n=='none' else min(mid-23*z,188-50*z))-4; line=1 if n=='none' else 0
         info[n]=[0xE000+i,NONE[2] if n=='none' else round(384-152*z),line,(140 if n=='none' else high)+1]; out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':7-(top-9*line),'chars':[chr(0xE000+i)]})
     json.dump({'providers':out},open(f'{FONT}/start.json','w'),separators=(',',':'))
     letters={}; back={chr((0xF800 if i<0 else 0xF820)+abs(i)):i for i in range(-9,10) if i}
     for name,al,high in(('pixel',PIXEL,8),('tiny',TINY,5)):
         keys,rows=sheet(name,al,high); letters[name]={'keys':''.join(keys),'wide':[len(al[c][0]) for c in keys]}
-        for z in sorted({round(l*m,2) for l in LETTER.values() for m in((1,1.5) if name=='pixel' else(1,1.5,2))}):
+        for z in sorted({int(l*m*20+.5)/20 for l in LETTER.values() for m in((1,1.5) if name=='pixel' else(1,1.5,2))}):
             big=round(CELL*z); p=[]
             for o in ROWS: p.append({'type':'bitmap','file':f'boomlobby:font/shop/{name}.png','height':big,'ascent':7-o,'chars':[''.join(chr(0xE000+(o-ROWS[0])*128+r*16+c) if r*16+c<len(keys) else '\0' for c in range(16)) for r in range(rows)]})
             json.dump({'providers':[{'type':'space','advances':back},*p]},open(f'{FONT}/{name}_{round(z*20)}.json','w'),separators=(',',':'))

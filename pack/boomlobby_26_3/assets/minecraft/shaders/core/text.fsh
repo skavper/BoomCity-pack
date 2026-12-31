@@ -423,7 +423,8 @@ vec4 shopThing(vec2 at, float pix, Pose p, float down, float floor1, float round
             sum += shopSee(eye, normalize(front * FAR + vec3(j.x, 0.0, 0.0) + up * j.y), p, floor1, round1, tint, pix, true, no);
         }
     } else for (int i = 0; i < 4; i++) {
-        vec2 j = at + (i == 0 ? vec2(-0.125, 0.375) : i == 1 ? vec2(0.375, 0.125) : i == 2 ? vec2(0.125, -0.375) : vec2(-0.375, -0.125)) * pix;
+        if (i == 2 && (sum.a == 0.0 || sum.a == 2.0)) return sum * 0.5;       // no edge here, two rays are enough
+        vec2 j = at + (i == 0 ? vec2(-0.125, 0.375) : i == 1 ? vec2(0.125, -0.375) : i == 2 ? vec2(0.375, 0.125) : vec2(-0.375, -0.125)) * pix;
         sum += shopSee(eye, normalize(front * FAR + vec3(j.x, 0.0, 0.0) + up * j.y), p, 0.0, 0.0, tint, pix, false, no);
     }
     return sum.a > 0.0 ? vec4(sum.rgb / sum.a, sum.a * 0.25) : vec4(0.0);
@@ -513,7 +514,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         color = menuButton(p, size, menuHex(lit ? 0xD0D1D4 : 0x48494A), menuHex(lit ? 0xECEDEE : 0x6D6D6E), menuHex(lit ? 0x58585A : 0x313233), on && clicked == 0 ? floor(menuPress(s, true) * 3.0 + 0.5) : 0.0);
         float z = menuSnap(1.5), room1 = size.x - 27.0;
         if (36.0 * z > room1) z = max(1.0, z * menuPixels - 1.0) / menuPixels;
-        float from = 24.0 + (room1 - float(wide.b) * z) * 0.5;
+        float from = (i == 2 ? 20.0 : 24.0) + (room1 - float(wide.b) * z) * 0.5;
         ink = menuText(p, vec2(from, 6.0), z, ivec2(0), ivec2(wide.b, 5));
         if (ink == 1) color.rgb = lit ? LINE : vec3(1.0);
         else if (ink == 2 && !lit) color.rgb = vec3(0.12);
