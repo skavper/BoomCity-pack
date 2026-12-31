@@ -12,6 +12,9 @@
 Without a picture the menu still works, the place of the weapon is just empty. With more than 2 weapons of a kind there are 4 smaller
 rows on a page, and buttons to the other pages.
 
+**A new world for the squares of the lobby?** Its picture is made from the map: a line in `VIEWS` in `city/worlds.py`, run that, add the name to `WORLDS` in
+`menu.py`, and then step 2 and 3. Without a picture the page still works, with an empty box.
+
 - **No scrolling:** the server is never told how big a window is, but a shader of the pack knows. So the first `/menu` shows a page with one
   `Open` button. It has a copy for every size, `text.vsh` only shows the one that fits, and a click on it tells the plugin the size. When the
   window changes later, the shader shows a `Resize` button. Games that skip our shader (Iris with shaders on) start small and get `- Size +`.
