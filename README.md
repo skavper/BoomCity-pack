@@ -13,6 +13,7 @@ The one texture pack of the BoomCity server. Everyone who works on BoomCity, and
 | `pack/assets/boom/` | Voxel pieces of broken blocks | Made by `tools/make_pack.py`. Do not change by hand, because the BoomVoxels plugin needs the exact same shapes. |
 | `pack/assets/weapons/` | Models of the GennieWeapons plugin | Copied from `plugins/GennieWeapons/pack.zip`. Copy them again after you add a weapon there. |
 | `pack/assets/boomcity/*/bomber/` | The stealth bomber | Made by `tools/bomber/make_bomber.py` from the Gennie model beside it. It uses the scale and the part names of the F-15. |
+| `pack/assets/boomcity/textures/item/flames/`, `flames.json` of the jet, the nuke jet and the bomber | The moving flames of the planes | Made by `tools/flames/make_flames.py`. Run it again after `tools/bomber/make_bomber.py`, or after the scripts of the two jets in BoomCity, which still make the old flames. |
 | `pack/assets/boomcity/*/planes/` | The jet and the bomber cut into bits that can break off | For BoomJet 1.3.0 and up. Made by `tools/planes/break_planes.py`: run it again after a change of one of the two models |
 | `pack/assets/minecraft/blockstates/*_glazed_terracotta.json`, `pack/assets/boomcity/*/block/` | The support pillars as one massive steel bar | Made by `tools/pillars/make_pillars.py`. Light gray, gray, brown and cyan glazed terracotta are only for pillars. |
 | `pack/assets/<your name>/` | Your own items, menus, sounds | Pick your own folder name, so two people never overwrite each other. |
