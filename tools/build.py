@@ -1,6 +1,7 @@
-"""Checks the pack and makes the two finished zips with their .sha1 files.   usage: python3 tools/build.py   (needs Pillow and numpy)
+"""Checks the pack and makes the three finished zips with their .sha1 files.   usage: python3 tools/build.py   (needs Pillow and numpy)
 
-BoomCity-voxels.zip has the pieces of broken blocks (assets/boom), BoomCity-pack.zip has all the rest. See pack_small.py for the reasons.
+BoomCity-voxels.zip has the pieces of broken blocks (assets/boom), BoomCity-menus.zip the pictures of /menu, BoomCity-pack.zip all the
+rest. Players only download the ones that changed, so what is big and rarely changes stands alone. See pack_small.py for the reasons.
 """
 import hashlib, json, os, sys, zipfile
 import pack_small
@@ -34,7 +35,11 @@ def main():
     meta = json.loads(files['pack.mcmeta'])
     voxels['pack.mcmeta'] = json.dumps({'pack': {**meta['pack'], 'description': 'BoomCity voxel pieces'}}).encode()
     write('BoomCity-voxels', pack_small.small(voxels))
-    write('BoomCity-pack', pack_small.small({f: b for f, b in files.items() if not f.startswith('assets/boom/')}))
+    rest = pack_small.small({f: b for f, b in files.items() if not f.startswith('assets/boom/')})
+    menus = pack_small.only_for(rest, 'assets/boomcity/font/menus/')
+    menus['pack.mcmeta'] = json.dumps({'pack': {**meta['pack'], 'description': 'BoomCity menus'}}, separators=(',', ':')).encode()
+    write('BoomCity-menus', menus)
+    write('BoomCity-pack', {f: b for f, b in rest.items() if f == 'pack.mcmeta' or f not in menus})
 
 
 if __name__ == '__main__': main()

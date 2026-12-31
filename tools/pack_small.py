@@ -4,7 +4,7 @@ Why: for every kind of file, every folder of assets/ and every overlay, the game
 9 folders and 4 overlays that was more than half of the loading time. So here:
 1. The overlays of one Minecraft version become one, and files that are the same in all of them go in assets/ once.
 2. Pictures of fonts with the same size and the same place on the line are joined into one big picture.
-3. build.py puts the voxel pieces, which are most of the files, in a zip of their own.
+3. build.py puts the voxel pieces, which are most of the files, in a zip of their own, and the menus, which are half of the download.
 4. JSON has no spaces, and PNG files are packed better, with exactly the same pixels.
 """
 import collections, hashlib, io, json
@@ -133,6 +133,18 @@ def join_fonts(files):
             if p.get('chars') and isinstance(p['chars'][0], list): p['chars'] = [''.join(r) for r in p['chars']]
         files[f] = json.dumps({**j, 'providers': new}).encode()
     return files
+
+
+def only_for(files, folder):
+    """The fonts in this folder, and the pictures that no other font uses. They can go in a zip of their own."""
+    mine, others = set(), set()
+    for f, b in files.items():
+        if '/font/' not in f or not f.endswith('.json'): continue
+        used = {texture(p['file']) for p in json.loads(b)['providers'] if p['type'] == 'bitmap'}
+        (mine if f.startswith(folder) else others).update(used)
+    # A version with its own copy of a picture keeps the game's order only when both are in the same zip.
+    over = {f.split('/', 1)[1] for f in files if not f.startswith('assets/') and '/' in f}
+    return {f: b for f, b in files.items() if (f.startswith(folder) or f in mine - others and '/textures/font/' in f) and f not in over}
 
 
 SIDES = ('down', 'up', 'north', 'south', 'east', 'west', 'particle')
