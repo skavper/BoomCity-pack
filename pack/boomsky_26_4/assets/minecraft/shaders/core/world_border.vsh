@@ -1,0 +1,17 @@
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+// Made by tools/sky/make.py from tools/sky/sky.glsl
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:projection.glsl>
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec2 UV0;
+
+layout(location = 0) out vec2 texCoord0;
+layout(location = 1) out vec3 place;
+
+void main() {
+    place = Position + ModelOffset;
+    gl_Position = ProjMat * ModelViewMat * vec4(place, 1.0);
+    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+}
