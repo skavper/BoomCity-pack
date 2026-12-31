@@ -195,6 +195,8 @@ tex = {b: t for b in every if (t := textures(b))}
 def colour(t):
     p = np.asarray(Image.open(f"{A}/textures/{t['north'].replace('minecraft:', '')}.png").convert('RGBA'), float)[:16, :16]
     w = p[..., 3:]; return (p[..., :3] * w).sum((0, 1)) / max(w.sum(), 1)
+# The support pillars have a model and a picture of their own (pack/assets/boomcity). All of them break into the same steel.
+PILLAR, PILLARS = 'iron_pillar', ('light_gray_glazed_terracotta', 'gray_glazed_terracotta', 'cyan_glazed_terracotta', 'brown_glazed_terracotta', 'chiseled_tuff_bricks')
 own = [b for b in tex if b in KEEP or not any(s in b for s in SKIP) and not (b.endswith('_wood') or b.endswith('_hyphae'))]
 col = {b: colour(t) for b, t in tex.items()}
 lines = []
@@ -205,10 +207,14 @@ for b in tex:
         if not m and b.endswith(end): m = b.replace(end, '_concrete')
     if b.endswith('_planks') and not m: m = min((o for o in own if o.endswith('_planks')), key=lambda o: ((col[o] - col[b]) ** 2).sum())
     m = m or min((o for o in own if not o.endswith('_log')), key=lambda o: ((col[o] - col[b]) ** 2).sum())
-    lines.append(f'{b} {m}')
+    if b not in PILLARS: lines.append(f'{b} {m}')
+lines += [f'{b} {PILLAR}' for b in PILLARS]
+def picture(of):
+    space, path = of.split(':') if ':' in of else ('minecraft', of)
+    return f'{A}/textures/{path}.png' if space == 'minecraft' else f'{OUT}/assets/{space}/textures/{path}.png'
 def inside(name, of):
     """Every voxel inside has one plain colour close to the middle colour of the block. These are own drawings, not Minecraft textures."""
-    p = np.asarray(Image.open(f"{A}/textures/{of.replace('minecraft:', '')}.png").convert('RGBA'), float)[:16, :16]
+    p = np.asarray(Image.open(picture(of)).convert('RGBA'), float)[:16, :16]
     p = p[p[..., 3] > 0][:, :3]; r = np.random.default_rng(sum(name.encode()))
     rough = np.clip(p.mean(1).std() / 128, .035, .1)
     v = 1.04 + rough * (r.standard_normal((G, G)).clip(-1.6, 1.6) * .8 + (r.random((G, G)) < .12) * -1.2)
@@ -217,6 +223,7 @@ def inside(name, of):
     img = np.clip(np.kron(p.mean(0) * v[..., None], np.ones((16 // G, 16 // G, 1))) * np.tile(line, (G, G))[..., None], 0, 255).astype(np.uint8)
     path = f'{OUT}/assets/boom/textures/block/{name}.png'; os.makedirs(os.path.dirname(path), exist_ok=True); Image.fromarray(img).save(path)
     return f'boom:block/{name}'
+tex[PILLAR] = dict.fromkeys(('down', 'up', 'north', 'south', 'east', 'west'), 'boomcity:block/iron_pillar'); own.append(PILLAR)
 for b in own:
     t = dict(tex[b]); t['in'] = t['down'] if tex[b]['down'] != tex[b]['up'] or b.endswith('_log') or b.endswith('_stem') else t['north']; t['in'] = inside(b, t['in']); t['particle'] = t['north']
     for i in range(len(shapes)): put(f'assets/boom/models/{b}/{i}.json', {'parent': f'boom:s/{i}', 'textures': t})
