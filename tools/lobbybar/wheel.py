@@ -80,17 +80,20 @@ def slices(size=512):
         im.alpha_composite(lit)
     f = ImageFont.truetype(str(OSWALD), round(.082 * n))
     f.set_variation_by_axes([700])
+    small = ImageFont.truetype(str(OSWALD), round(.045 * n))
+    small.set_variation_by_axes([700])
     for i, (t, c) in enumerate(SLICES):
         light = sum(rgb(c)) > 480
         ink, edge = ((24, 26, 34), (255, 246, 214)) if light else (((255, 214, 90) if t == "10000" else (255, 255, 255)), (12, 13, 18))
         part = Image.new("RGBA", (n, n))
         p = ImageDraw.Draw(part)
-        text = "$" + (t if len(t) < 5 else "10K")
+        text = t if len(t) < 5 else "10K"
         if not light:
             p.text((.074 * n, .506 * n), text, anchor="lm", font=f, fill=edge + (255,), stroke_width=round(.009 * n), stroke_fill=edge + (255,))
         p.text((.074 * n, .5 * n), text, anchor="lm", font=f, fill=ink + (255,))
+        p.text((.074 * n + f.getlength(text) + .008 * n, .512 * n), "XP", anchor="lm", font=small, fill=ink + (255,))
         if t in ("10000", "5000"):                  # stars on the two best ones
-            for q in (.29, .335):
+            for q in (.335, .375):
                 p.polygon([((q + math.cos(math.pi * k / 5) * r) * n, (.5 + math.sin(math.pi * k / 5) * r) * n) for k in range(10) for r in ((.017 if k % 2 else .007),)], fill=(255, 214, 90, 255))
         im.alpha_composite(part.rotate(-90 - wide * i, Image.Resampling.BICUBIC))
     return done(im, size)
