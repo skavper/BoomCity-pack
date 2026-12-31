@@ -11,14 +11,12 @@
 
 Without a picture the menu still works, the place of the weapon is just empty. After 2 weapons of a kind the cards get a second page.
 
-- **No scrolling:** the server can't see the screen or the GUI scale of a player. So a menu opens in the small size, 320 x 188, which
-  fits on every normal screen. `- Size +` at the top makes it 1.5 or 2 times as big, and BoomVoxels remembers it.
+- **No scrolling:** the server can't see the screen or the GUI scale of a player. So the first `/menu` asks once to click the lowest button
+  that is in view. The button of each size ends where that size ends. `- Size +` at the top changes it later. The sizes are 320 x 188 (fits
+  every normal screen), and 1.5, 2 and 2.4 times that.
 - **No white border:** the game draws one around the text block of a dialog after a click. The page is exactly as big as that block, so its
   dark edge covers it. `MenuArt.java` in the plugin explains how a line can reach the edges.
 - **The city** in `city/` is a picture of `boom_city.schem`. `city/picture.py` makes it again, for another place or another map.
 
 - **The jet** on the banner of the store is `JET` in `menu.py`. The pictures of the packs are `STORE`, by the names in the plugin's `config.yml`.
 - **The letters** are Oswald, in `font/`. It may be used and shared freely, see `font/OFL.txt`.
-
-`font/menu/` and `textures/font/menu/` belong to BoomVoxels 1.3, `font/ui/` and `textures/font/ui/` to the ones before. They can go when no
-server runs those any more.

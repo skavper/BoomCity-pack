@@ -5,7 +5,7 @@ The weapons are pictures of the pack's own item models (WEAPONS below), the city
 Oswald (font/, free to use: SIL Open Font License).
 
 How a menu works: a dialog is lines of text 9 pixels apart, and every picture is a letter of a font. All coordinates here are for the
-smallest size, 320 x 188. The other sizes are 1.5 and 2 times that. A line's letters have no fixed order, so what lies on top goes on a
+smallest size, 320 x 188. The other sizes are 1.5, 2 and 2.4 times that. A line's letters have no fixed order, so what lies on top goes on a
 later line: layer 0 (background) on the first line, 1 (boxes), 2 (pictures, buttons) and 3 (text) on lines below. So layer 1 starts at
 y 31, layer 2 at 22, text at 13. Nothing over 256 x 256."""
 import json,math,os,shutil,sys
@@ -22,7 +22,7 @@ JET=('warjet:item/jet/far',[20,125,0])
 STORE={'every_weapon':('rocket','big_bomb','dynamite'),'guns':('rocket','missile'),'bombs':('dynamite','big_bomb'),'starter':('hammer','big_bomb'),
  'boom':('big_bomb','rocket','dynamite'),'coins_1':(2,1),'coins_2':(3,2),'coins_3':(5,4,3,2,1),'coins_4':(6,5,4,3,2)}
 # size: how much bigger, lines of text. The page is as big as the text block of the dialog: 320 * k wide, 9 * lines + 8 high.
-SIZES={'s':(1,20),'m':(1.5,31),'l':(2,41)}
+SIZES={'s':(1,20),'m':(1.5,31),'l':(2,41),'h':(2.4,49)}
 # text style: height of a capital, weight, outline. Without an outline there is a shadow, and _ink is dark text without one.
 STYLES={'sm':(5,700,0),'md':(6.6,600,0),'lg':(10,600,1),'xl':(15,700,2),'sm_ink':(5,700,0),'md_ink':(6.6,600,0)}
 LETTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$£€%+-/.,!?:'()>&#"
@@ -125,6 +125,14 @@ def quests(k,lines):
     p.box(96,31,216,21,G(225),LINE); p.rect(96,31,1.5,21,YEL); return edge(p)
 def store(k,lines): return edge(page(k,lines,'STORE',(22,15,6),190))
 
+def pick(k):
+    """The page that asks once which size fits. In the smallest size, but as high as the biggest one: the button of a size ends where that size ends, so whoever sees the whole button can see that whole menu."""
+    lines=max(n for _,n in SIZES.values()); h=lines*9+8; im=city(k).resize((int(W*2.45)*2,int(H*2.45)*2),Image.BILINEAR); x=(im.width-W*2)//2; im=im.crop((x,0,x+W*2,h*2)).filter(ImageFilter.GaussianBlur(5)); im.alpha_composite(Image.new('RGBA',im.size,(18,18,24,205))); p=Art(k,im)
+    p.text('CLICK THE LOWEST BUTTON YOU CAN SEE',160,16,WHITE,'lg',True); p.text("DON'T SCROLL. YOU ONLY DO THIS ONCE.",160,34,YEL,'md',True); y=50
+    for n,(z,m) in zip(('SMALL','MEDIUM','LARGE','HUGE'),SIZES.values()):
+        e=m*9-1; p.box(20,y,280,e-y,(16,18,24,200),LINE,1); q=Art(k,w=240,h=24); button(q,240,24,'yellow'); p.put(q.im,40,e-29); p.text(n,160,e-20.4,INK,'md_ink',True); y=e+4
+    return edge(p)
+
 # ---------- pieces ----------
 def draw(k,w,h,f): p=Art(k,w=w,h=h); f(p); return p.im
 def button(p,w,h,c):
@@ -199,7 +207,7 @@ def main():
     os.makedirs(T); Image.new('RGBA',(1,9),(0,0,0,1)).save(f'{T}/hit.png'); write('hit',[{'type':'bitmap','file':'boomcity:font/menus/hit.png','height':9,'ascent':7,'chars':['\ue0ff']}])
     for size,(k,lines) in SIZES.items():
         os.makedirs(f'{T}/{size}'); code=0xE100; by={0:[],1:[],2:[]}; where={}
-        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k)}
+        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'pick':(pick(k),0,0,0)} if size=='s' else {})}
         for n,(im,layer,dx,dy) in todo.items():
             if im.height%2: q=Image.new('RGBA',(im.width,im.height+1)); q.paste(im); im=q
             out=[]
@@ -208,14 +216,15 @@ def main():
                     t=im.crop((x,y,min(x+256,im.width),min(y+256,im.height)))
                     if t.getchannel('A').getextrema()[1]==0: continue
                     if t.getpixel((t.width-1,t.height-1))[3]==0: t.putpixel((t.width-1,t.height-1),(0,0,0,1))   # so its width is known
-                    key=(size,layer,t.size,t.tobytes())
+                    key=(size,layer,y,t.size,t.tobytes())
                     if key not in seen: f=f'{size}/{n}'+(f'_{x//256}{y//256}' if max(im.size)>256 else ''); small(t).save(f'{T}/{f}.png',optimize=True); seen[key]=code; by[layer].append((code,f,t.height//2,y//2)); code+=1
-                    out.append([seen[key],x//2+int(dx/2),y//2+int(dy/2),int(.5+t.width/2)+1])
+                    out.append([seen[key],x//2+int(dx/2),int(dy/2),int(.5+t.width/2)+1])
             where[n]={'layer':layer,'tiles':out}
-        # Text and pictures can be at any height, so there is a font for each of the 9 pixels of a line.
+        # Text and pictures can be at any height, so there is a font for each of the 9 pixels of a line. The lower parts of a high picture are
+        # moved down by the font (y), so they are on the same line of text as the top, and stay below what is drawn on it.
         for layer,g in by.items():
             for o in range(9) if layer else (5,):               # the background starts 4 above the first line
-                write(f'{size}/{layer}_{o}',[{'type':'bitmap','file':f'boomcity:font/menus/{f}.png','height':h,'ascent':7-o-9*(3-layer) if layer else 11-y,'chars':[chr(c)]} for c,f,h,y in g])
+                write(f'{size}/{layer}_{o}',[{'type':'bitmap','file':f'boomcity:font/menus/{f}.png','height':h,'ascent':(7-o-9*(3-layer) if layer else 11)-y,'chars':[chr(c)]} for c,f,h,y in g])
         letters={}
         for st in STYLES:
             g={c:letter(k,st,c) for c in LETTERS}; up=max(u for _,u,_ in g.values()); up+=up%2; w=max(i.width for i,_,_ in g.values()); h=max(i.height-u for i,u,_ in g.values())+up; h=max(h+h%2,up+16)
@@ -227,6 +236,7 @@ def main():
             for o in range(9): write(f'{size}/{st}_{o}',[{'type':'space','advances':{' ':space(k,st),**back}},{'type':'bitmap','file':f'boomcity:font/menus/{size}/{st}.png','height':h//2,'ascent':7-o+up//2,'chars':rows}])
             letters[st]={' ':[space(k,st)]*2,**{c:[g[c][2],int(.5+g[c][0].getchannel('A').getbbox()[2]/2)+1] for c in LETTERS}}
         meta[size]={'k':k,'lines':lines,'width':int(W*k),'pieces':where,'letters':letters}
+    meta['s']['pick']={'lines':max(n for _,n in SIZES.values()),'ends':[n*9-1 for _,n in SIZES.values()]}
     out=json.dumps(meta,separators=(',',':')); plugin=os.path.join(sys.argv[1] if len(sys.argv)>1 else os.path.join(ROOT,'..','boomcity'),'voxels/src/main/resources'); open(f'{plugin}/menu.json','w').write(out)
     n=sum(len(f) for _,_,f in os.walk(T)); print(n,'pictures',sum(os.path.getsize(os.path.join(d,x)) for d,_,f in os.walk(T) for x in f)//1024,'KB, menu.json',len(out)//1024,'KB in',plugin)
 if __name__=='__main__': main()
