@@ -1,0 +1,1 @@
+{"multipart":[{"when":{"AND":[{"attached":"true"},{"OR":[{"north":"true"},{"south":"true"}]}]},"apply":{"model":"boomheist:block/laser"}},{"when":{"AND":[{"attached":"true"},{"OR":[{"east":"true"},{"west":"true"}]}]},"apply":{"model":"boomheist:block/laser","y":90}},{"when":{"attached":"false"},"apply":{"model":"minecraft:block/tripwire_ns"}}]}
