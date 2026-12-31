@@ -164,7 +164,8 @@ def pieces(k):
     """name: (picture, layer, how far its corner is from the place that the plugin names)"""
     o={}; add=lambda n,layer,w,h,f:o.update({n:(draw(k,w,h,f),layer,0,0)})
     for on in(0,1): s='_on'*on; add('slot'+s,1,84,45,lambda p:slot(p,on)); add('card'+s,1,98,68.5,lambda p:card(p,on)); add('tab'+s,1,83,28,lambda p:tab(p,on))
-    add('card_none',1,98,68.5,lambda p:p.box(0,0,98,68.5,(0,0,0,50))); add('corners',2,98,68.5,lambda p:corners(p,98,68.5)); add('chip',2,32,11,lambda p:p.box(0,0,32,11))
+    for on in(0,1): add('row'+'_on'*on,1,98,33.5,lambda p:p.box(0,0,98,33.5,(24,62,20,150) if on else BLACK))
+    add('row_line',2,98,33.5,lambda p:corners(p,98,33.5)); add('card_none',1,98,68.5,lambda p:p.box(0,0,98,68.5,(0,0,0,50))); add('corners',2,98,68.5,lambda p:corners(p,98,68.5)); add('chip',2,32,11,lambda p:p.box(0,0,32,11))
     add('equipped',2,52,11,lambda p:p.box(0,0,52,11,None,GRN)); add('price',2,52,11,lambda p:(p.box(0,0,52,11),p.put(coin(k,7),3,2)))
     for w in(20,26,32,38,44): add(f'tag_{w}',2,w,11,lambda p:p.box(0,0,w,11))
     add('size',4,52,16,lambda p:(p.box(0,0,52,16),p.rect(5,7.5,5,1,WHITE),p.text('Size',26,4.5,WHITE,1,True),p.rect(42,7.5,5,1,WHITE),p.rect(44,5.5,1,5,WHITE)))
@@ -180,7 +181,7 @@ def pieces(k):
     [add(f'buy_{w}',2,w,h,lambda p:buy(p,w,h)) for w,h in((58,13),(56,14),(100,17))]; add('mark',2,2,7,lambda p:p.rect(0,0,2,7,YEL))
     [add(f'banner_{h}',1,304,h,lambda p:banner(p,h,t)) for h,t in((59,36),(134,44))]
     for w in WEAPONS:                                                                   # these are placed by their middle
-        for n,(x,y) in {'slot':(50,24),'card':(80,32),'big':(92,36),'icon':(18,15)}.items(): im=weapon(w,x,y,k,n!='icon'); o[f'{n}_{w}']=(im,2,-(im.width//2),-(im.height//2))
+        for n,(x,y) in {'slot':(50,24),'card':(80,32),'row':(42,24),'big':(92,36),'icon':(18,15)}.items(): im=weapon(w,x,y,k,n!='icon'); o[f'{n}_{w}']=(im,2,-(im.width//2),-(im.height//2))
     c=coin(k,13); o['icon_coin']=(c,2,-(c.width//2),-(c.height//2))
     for w in(*WEAPONS,*STORE): im=pile(STORE[w],56 if isinstance(STORE[w][0],int) else 44,34,k) if w in STORE else weapon(w,56,30,k); o['store_'+w]=(im,2,-(im.width//2),-(im.height//2))
     return o

@@ -9,7 +9,8 @@
    `font/menus/` and `textures/font/menus/` in the pack, and `menu.json` in the plugin.
 3. `python3 tools/build.py`. The pack goes live first, then the plugin with the new `menu.json`.
 
-Without a picture the menu still works, the place of the weapon is just empty. After 2 weapons of a kind the cards get a second page.
+Without a picture the menu still works, the place of the weapon is just empty. With more than 2 weapons of a kind there are 4 smaller
+rows on a page, and buttons to the other pages.
 
 - **No scrolling:** the server is never told how big a window is, but a shader of the pack knows. So the first `/menu` shows a page with one
   `Open` button. It has a copy for every size, `text.vsh` only shows the one that fits, and a click on it tells the plugin the size. When the
