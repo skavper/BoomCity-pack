@@ -55,7 +55,7 @@ $ .#### #.#.. .###. ..#.# ####.
 £ .##. .#.. ###. .#.. ####
 ' # # . . .'''
 EXTRA=dict((l[0],l[2:].split()) for l in EXTRA.split('\n')); PIXEL={**PIXEL,**EXTRA}; TINY={**TINY,**{l[0]:l[2:].split() for l in EXTRA_TINY.split('\n')}}
-CELL,ROWS=40,range(-27,12)                              # letters have a lot of room below them, so a text can be drawn from a line further down, and lies on top. ROWS: how far from it
+CELL,ROWS=60,range(-27,12)                              # letters have a lot of room below them, so a text can be drawn from a line further down, and lies on top. ROWS: how far from it
 hx=lambda s,a=255:(*(int(s[i:i+2],16) for i in(0,2,4)),a)
 def sized(im,w,h): im.putpixel((252,255),(w%256,w//256,h,255)); return im
 def gear(name,place=0,shape=0,kind=0):
@@ -84,6 +84,10 @@ def words(im,s,x,y,c,u=2,z=1):
 def news(r):
     r(0,0,14,12,hx('1e1e1f')); r(1,1,12,10,hx('6d6d6e')); r(2,2,10,7,hx('d0d1d4')); r(1,9,12,2,hx('313233'))
     for i,c in enumerate(('6cc349','ffc42b','4e9bff')): r(3,3+2*i,1,1,hx(c)); r(5,3+2*i,6-i%2,1,hx('1e1e1f'))
+def check():
+    """The game does not load a font at all when one picture in it has its ascent above its height."""
+    for f in sorted(os.listdir(FONT)):
+        for p in json.load(open(f'{FONT}/{f}'))['providers']: assert p['type']!='bitmap' or p['ascent']<=p['height'],(f,p['file'],p['ascent'],p['height'])
 def main():
     for d in(FONT,TEX): shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
     pictures={}; todo=[]; cards={}                       # todo: name, picture, corner on the page, how high, line of text (what is on top is on a later line)
@@ -101,7 +105,7 @@ def main():
         w,h=CARDS[shape]; pictures[f'gear_{n}']=gear('rocket' if n=='missile' else n,place,shape,kind); cards[n]=[x,y,w,h]
         add(f'card_{n}',None,x-2,y-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}')
     for n in('plan','crate','coin','jet'): pictures[f'gear_{n}']=gear(n,0,0,4)
-    for i,(_,g) in enumerate(TABS): add(f'icon_{i}',None,9+step*i,18,24,3,f'gear_{g}')
+    for i,(_,g) in enumerate(TABS): add(f'icon_{i}',None,9+step*i,18,24,2,f'gear_{g}')
     add('city',sized(mark(new(),'city',unit=180),178,64),213,46,180,1)
     for i in range(3): add(f'stat_{i}',sized(mark(new(),'stat',i,unit=180),178,12),213,113+13*i,180,2)
     def button(name,x,y,w,h): add(name,sized(mark(new(),'button',unit=w+2),w,h),x-1,y-1,w+2,4,f'button_{w}_{h}')
@@ -122,7 +126,7 @@ def main():
             for j,(dx,dy,u) in enumerate(((46,26,36),(33,22,26),(60,31,26),(46,20,24),(28,32,24),(64,32,24))): add(f'pic_{g}_{i}_{j}',None,x+dx-u/2,y+dy-u/2,u,3,f'gear_{g}')
     add('city_wide',sized(mark(new(),'city',unit=283),281,62),110,111,283,1); add('jet_wide',None,110,111,283,3,'gear_jet'); button('get_wide',118,152,86,17)
     add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
-    im=flat(46,12,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,12,2); add('news',flat(14,12,news),5,2,12,1)
+    im=flat(46,24,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,24,1); add('news',flat(14,24,news),5,2,24,1)      # both have as much air below them, because of check()
     im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
     im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))]); pictures['start_none']=words(im,'Open',50,7,hx('ffffff'),2,2.5)
     for n in {'start','start_none',*(t[1] for t in todo)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
@@ -147,5 +151,5 @@ def main():
             for o in ROWS: p.append({'type':'bitmap','file':f'boomlobby:font/shop/{name}.png','height':big,'ascent':7-o,'chars':[''.join(chr(0xE000+(o-ROWS[0])*128+r*16+c) if r*16+c<len(keys) else '\0' for c in range(16)) for r in range(rows)]})
             json.dump({'providers':[{'type':'space','advances':back},*p]},open(f'{FONT}/{name}_{round(z*20)}.json','w'),separators=(',',':'))
     json.dump({'cards':cards,'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
-    print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
+    check(); print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 if __name__=='__main__': main()
