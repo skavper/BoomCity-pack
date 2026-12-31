@@ -227,6 +227,20 @@ def play_pieces(k):
     add('locked',2,52,11,lambda p:(p.box(0,0,52,11),p.put(padlock(k),3,2)))        # on the page of the guns
     return o
 
+def part(n,w,h,k):
+    """A vehicle or a part of one. tools/vehicles/gennie.py makes the big picture."""
+    im=Image.open(f'{HERE}/../vehicles/pictures/{n}.png').convert('RGBA'); t=max(1,round(k/2)); z=min((w*k*2-2*t)/im.width,(h*k*2-2*t)/im.height); im=im.resize((max(1,round(im.width*z)),max(1,round(im.height*z))),Image.LANCZOS)
+    q=Image.new('RGBA',(im.width+2*t,im.height+2*t)); q.paste(im,(t,t)); o=Image.new('RGBA',q.size,INK); o.putalpha(q.getchannel('A').filter(ImageFilter.MaxFilter(2*t+1))); o.alpha_composite(q); return o
+def garage_pieces(k):
+    """The garage of BoomVehicles, on the background of 'play'."""
+    o={}; add=lambda n,layer,w,h,f:o.update({n:(draw(k,w,h,f),layer,0,0)}); P=f'{HERE}/../vehicles/pictures'
+    for on in(0,1): add('gslot'+'_on'*on,1,84,33.5,lambda p:p.box(0,0,84,33.5,DARK if on else BLACK,YEL if on else None))
+    add('gbox',1,112,150,lambda p:(p.box(0,0,112,150),p.box(4,4,104,46,DARK),p.put(glow(k,104,46,52,24,60,30,hx('ff9a1f'),60),4,4)))
+    for n in range(1,11): add(f'gbar_{n}',2,54,4,lambda p:[p.rect(i*5.5,0,4.5,4,YEL if i<n else (255,255,255,60)) for i in range(10)])
+    for f in sorted(os.listdir(P)) if os.path.isdir(P) else []:
+        for n,(x,y) in {'part':(40,17),'full':(98,44)}.items(): im=part(f[:-4],x,y,k); o[f'{n}_{f[:-4]}']=(im,2,-(im.width//2),-(im.height//2))
+    return o
+
 def small(im):
     """256 colours when nothing is see-through: a quarter of the download."""
     return im.convert('RGB').quantize(256,Image.MEDIANCUT,dither=Image.FLOYDSTEINBERG) if im.getchannel('A').getextrema()[0]==255 and im.width*im.height>4000 else im
@@ -239,7 +253,7 @@ def main():
     os.makedirs(T); Image.new('RGBA',(1,9),(0,0,0,1)).save(f'{T}/hit.png'); write('hit',[{'type':'bitmap','file':'boomcity:font/menus/hit.png','height':9,'ascent':7,'chars':['\ue0ff']}])
     for size,(k,lines) in SIZES.items():
         os.makedirs(f'{T}/{size}'); code=0xE100; by={0:[],1:[],2:[],4:[],5:[]}; where={}
-        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {}),'play':(play(k,lines),0,0,0),**play_pieces(k),**{n+'_money':(f(k,lines,True),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))}}   # new ones at the end: the numbers of the older ones stay, so an older plugin still works with this pack
+        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {}),'play':(play(k,lines),0,0,0),**play_pieces(k),**{n+'_money':(f(k,lines,True),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**garage_pieces(k)}   # new ones at the end: the numbers of the older ones stay, so an older plugin still works with this pack
         for n,(im,layer,dx,dy) in todo.items():
             if im.height%2: q=Image.new('RGBA',(im.width,im.height+1)); q.paste(im); im=q
             out=[]
