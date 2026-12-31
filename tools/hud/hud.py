@@ -1,4 +1,5 @@
-"""Draws the boxes and icons of the screen in a match: time, % destroyed, blocks and money at the top, and the party list on the left.
+"""Draws the boxes and icons of the screen: time, % destroyed, blocks and money at the top, the party list on the left, and
+memory, CPU and tick time on the right for operators.
 python3 tools/hud/hud.py ../boomcity      (needs Pillow), then python3 tools/build.py
 It writes font/hud/ and textures/font/hud/v2/ in pack/assets/boomcity, and hud.txt in the plugin BoomVoxels: how wide every
 picture and letter is. Hud.java there puts it all together. Change both together.
@@ -6,10 +7,11 @@ picture and letter is. Hud.java there puts it all together. Change both together
 Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecraft's own letters
         hud/n0 to n7        the party list, one for each row: the box and the name
         hud/m0 to m7        the money in that row
+        hud/s1 s2 s3        the three boxes for operators
         hud/head            the pixels of the heads
         hud/sign            icons and letters for text in the world
-Everything of the party list is LEFT too low. text.vsh (BoomCity, weapons/tools) brings it to the left edge of the screen and
-keeps its colours. In a game without that shader the list is not there."""
+Everything of the party list is LEFT too low, and the boxes for operators RIGHT. text.vsh (BoomCity, weapons/tools) brings them to
+the edge of the screen and keeps their colours. In a game without that shader they are not there."""
 import json, sys
 from pathlib import Path
 from PIL import Image
@@ -17,7 +19,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "pack/assets/boomcity"
 PLUGIN = Path(sys.argv[1]) / "voxels/src/main/resources/hud.txt" if len(sys.argv) > 1 else None
-LEFT = -40000
+LEFT, RIGHT = -40000, -50000
 BLACK = 122                      # how dark the boxes are, of 255
 TOP, STEP, BOX = 4, 17, 14       # the first line, the next one, and how high a box is
 ROWS, ROW, ROW_STEP = 8, 22, 24  # the party list
@@ -40,6 +42,12 @@ ICONS = {
     "boom": ["r...r...r", ".ro.r.or.", "..oyoyo..", ".roywyor.", "rroywwyrr", ".oywwwyo.", "..oywyo..", ".royoyor.", ".r.oro.r.", "r...r...r"],
     # two people
     "party": [".....ccc.", ".....cCC.", ".www.cCC.", ".wls..CB.", ".wls.CCCB", "..s..CCCB", ".wwls.CCB", "wwllss.CB", "wwllss.CB", "wllsss.BB"],
+    # a memory stick. New icons go to the end, the plugin counts them.
+    "ram": ["eeeeeeeee", "EddEddEdE", "EddEddEdE", "EddEddEdE", "EEEEEEEEE", "gggg.gggg", "gggg.gggg"],
+    # a chip with legs
+    "cpu": ["..s.s.s..", ".ddddddd.", "sdCCCCCds", ".dCcccCd.", "sdCcwcCds", ".dCcccCd.", "sdCCCCCds", ".ddddddd.", "..s.s.s.."],
+    # a clock
+    "tick": ["..sssss..", ".swwwwws.", "swwwrwwws", "swwwrwwws", "swwwrrrws", "swwwwwwws", "swwwwwwws", ".swwwwws.", "..sssss.."],
 }
 COIN = [".ygG.", "yyggG", "ygGgb", "yggGb", ".Ggb."]     # small, for the party list
 
@@ -113,6 +121,8 @@ def main():
 
     for r in range(3):
         font(f"r{r + 1}", line(FIRST + 7 - TOP - STEP * r))
+    for r in range(3):
+        font(f"s{r + 1}", line(FIRST + 7 - TOP - STEP * r + RIGHT))
     # In the world, glyphs on top of each other flicker. So there is no box here: the text display has its own background.
     font("sign", [pic("icon_" + n, chr(0xE020 + i), 9, 8) for i, n in enumerate(ICONS)] + [ascii_at(7)])
     heads = []
