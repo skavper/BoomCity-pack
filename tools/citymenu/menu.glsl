@@ -19,7 +19,7 @@ float menuPixels = 1.0; // pixels of the screen for 1 on the page
 float menuSnap(float z) { return max(1.0, floor(z * menuPixels + 0.49)) / menuPixels; }
 bool menuArt(vec2 q, ivec2 from, ivec2 size) {
     ivec2 t = ivec2(floor(q));
-    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.5;
+    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.05;
 }
 int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
     q = (q - floor(o * menuPixels + 0.49) / menuPixels) / menuSnap(z);
@@ -161,6 +161,7 @@ vec2 menuFrom(int what) { // the middle of what was clicked
     return what < 5 ? vec2(37.5 + 61.25 * float(what), 126.0) : what == 5 ? vec2(57.0, 162.0) : what == 6 ? vec2(153.0, 162.0) : vec2(256.0, 162.0);
 }
 //CHANGELOG
+//SHOP
 bool menuDraw(out vec4 color) {
     color = vec4(0.0);
     if (textureSize(Sampler0, 0) != ivec2(256) || ivec4(round(texelFetch(Sampler0, ivec2(255), 0) * 255.0)) != ivec4(78, 29, 176, 255)) return false;
@@ -179,6 +180,7 @@ bool menuDraw(out vec4 color) {
     bool small = data.g >= 25, opens = clicked == 15;
     float e = old == sel ? 1.0 : 1.0 - exp(-s * 16.0);
     vec3 tint = mix(menuCity(old), menuCity(sel), old == sel ? 1.0 : smoothstep(0.0, 0.4, s));
+    if (what.r >= 40) return shopDraw(texCoord0, unit, what, wide, step1, data.g, clicked, s, t, color); // the weapons, quests and store, see tools/shop
     if (what.r >= 20) return logDraw(q, what, wide, data.g, clicked, s, t, color); // the changelog, see tools/changelog
     // Everything on the page comes a little later than the page.
     float come = 1.0;
