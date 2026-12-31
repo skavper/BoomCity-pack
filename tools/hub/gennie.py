@@ -97,10 +97,10 @@ for name in sorted(os.listdir(FROM)) if os.path.isdir(FROM) else []:
                 if K[i][3:]@K[i-1][3:]<0: K[i][3:]*=-1
             rad=np.linalg.norm(P-mid,axis=1).max()/16; keys=[0]
             def good(a,b):
-                if K[a][3:]@K[b][3:]<.72: return False         # at most about 90 degrees at once
+                if K[a][3:]@K[b][3:]<.52: return False         # at most about 115 degrees at once
                 for i in range(a+1,b):
                     v=K[a]+(K[b]-K[a])*(i-a)/(b-a); q=v[3:]/np.linalg.norm(v[3:])
-                    if np.linalg.norm(v[:3]-K[i][:3])+2*math.acos(min(1,abs(q@K[i][3:])))*rad>SMALL*1.5: return False
+                    if np.linalg.norm(v[:3]-K[i][:3])+2*math.acos(min(1,abs(q@K[i][3:])))*rad>SMALL*2.2: return False
                 return True
             while keys[-1]<len(K)-1:
                 a=keys[-1]; b=a+1
