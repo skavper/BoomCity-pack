@@ -33,6 +33,8 @@ OWN={'B':'1111. 1...1 1...1 1111. 1...1 1...1 1111.','C':'.111. 1...1 1.... 1...
  'h':'1.... 1.... 1111. 1...1 1...1 1...1 1...1','i':'1 . 1 1 1 1 1','m':'..... ..... 11.1. 1.1.1 1.1.1 1.1.1 1.1.1','n':'..... ..... 1111. 1...1 1...1 1...1 1...1','o':'..... ..... .111. 1...1 1...1 1...1 .111.','p':'..... ..... 1111. 1...1 1...1 1111. 1.... 1....',
  'q':'..... ..... .1111 1...1 1...1 .1111 ....1 ....1','r':'..... ..... 1.11. 11..1 1.... 1.... 1....','s':'..... ..... .1111 1.... .111. ....1 1111.','t':'.1. .1. 111 .1. .1. .1. .11','u':'..... ..... 1...1 1...1 1...1 1...1 .1111',
  'y':'..... ..... 1...1 1...1 1...1 .1111 ....1 1111.','z':'..... ..... 11111 ...1. ..1.. .1... 11111',',':'. . . . . . 1 1',' ':'...'}
+# The worlds of the play page: city/worlds.py makes these pictures.
+WORLDS=('broken_city','boom_city','metro')
 W,H=320,188
 # How far the game goes on after each letter, and where the letters are in its ascii.png.
 WIDTHS={c:w for c,w in json.load(open(f'{ROOT}/tools/boomcity_ui/art/minecraft_widths.json')).items() if len(c)==1 and '!'<=c<='~'}|{'£':6}
@@ -41,7 +43,7 @@ hx=lambda s,a=255:(int(s[0:2],16),int(s[2:4],16),int(s[4:6],16),a)
 INK=hx('0d0e11'); WHITE=hx('ffffff'); YEL=hx('ffd24a'); GRN=hx('9be86a'); BLACK=(0,0,0,122); DARK=(0,0,0,170); LIGHT=(255,255,255,46)
 KINDS={'red':'ff5a48','teal':'35d0c0','blue':'4a9bff','yellow':'ffc61e'}                      # quests
 GLOWS={'gold':'ffb52e','purple':'b06bff','blue':'4aa3ff'}   # store
-BUTTONS={'yellow':('ffd24a','ffe58c','c98f14'),'grey':None,'green':('56b947','8fe07c','35832c')}      # face, light, shade
+BUTTONS={'yellow':('ffd24a','ffe58c','c98f14'),'grey':None,'green':('56b947','8fe07c','35832c'),'red':('d8483c','f0776c','96291f')}      # face, light, shade
 
 # ---------- drawing ----------
 class Art:
@@ -120,6 +122,13 @@ def quests(k,lines):
     p=page(k,lines,'QUESTS'); p.box(8,98,80,83); p.mid(weapon('dynamite',56,38,k),48,121); p.box(96,31,216,21); return edge(p)
 def store(k,lines): return edge(page(k,lines,'STORE'))
 
+def play(k,lines):
+    """Where a group picks its world. No tabs, because it belongs to a square and not to /menu."""
+    im=city(k); im=ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(3*k))).enhance(1.1); im.alpha_composite(Image.new('RGBA',im.size,(16,24,40,105))); p=Art(k,im)
+    p.box(8,8.5,154,16,DARK); p.box(226,8.5,66,16); p.put(coin(k,11),229,11); p.box(295,8.5,17,16,hx('d8483c'))
+    for i in range(6): p.rect(300.5+i,13.5+i,1,1,WHITE); p.rect(305.5-i,13.5+i,1,1,WHITE)
+    return edge(p)
+
 # The first page that somebody opens: a title and one button, as a strip for each size of window. text.vsh in the pack only shows the one that fits
 # (MENUS there), and the button that was clicked tells the plugin which one that is. So no two buttons may be in the same place.
 # The text is as wide as the biggest strip, 768. In a smaller window the game puts it 10 from the left edge, and the shader moves the picture to the
@@ -161,6 +170,18 @@ def banner(p,h,top):
     b.alpha_composite(Image.fromarray(v.astype('uint8'),'RGBA')); p.put(b,0,0); j=jet(200,98,p.u) if h>100 else jet(140,53,p.u)
     big=h>100; p.put(glow(p.u,304,h,140 if big else 158,h*.62,130 if big else 90,h*.55,hx('ffd9a0'),95),0,0); p.mid(j,132 if big else 156,h*.60 if big else h*.5)
     m=Art(p.u,w=304,h=h); m.box(0,0,304,h,(0,0,0,255)); p.im.putalpha(ImageChops.multiply(p.im.getchannel('A'),m.im.getchannel('A'))); p.box(0,0,304,h,None,hx(GLOWS['gold'],150))
+def world(p,name,locked):
+    """The picture of a world. The middle is darker, because its name is written there."""
+    w,h=p.im.size; b=Image.open(f'{HERE}/city/worlds/{name}.png').convert('RGBA').resize((w,h),Image.LANCZOS)
+    if locked: b=ImageEnhance.Brightness(ImageEnhance.Color(b.filter(ImageFilter.GaussianBlur(p.u))).enhance(.15)).enhance(.5)
+    y,x=np.mgrid[0:h,0:w]; v=np.zeros((h,w,4)); v[...,:3]=(12,13,18); v[...,3]=np.clip(1.25-np.hypot((x/w-.5)/.42,(y/h-.52)/.62),0,1)*165+np.clip(y/h-.75,0,1)*300; b.alpha_composite(Image.fromarray(np.clip(v,0,255).astype('uint8'),'RGBA'))
+    p.put(b,0,0); m=Art(p.u,w=304,h=70); m.box(0,0,304,70,(0,0,0,255)); p.im.putalpha(m.im.getchannel('A')); p.box(0,0,304,70,None,(255,255,255,90))
+def lock(p):
+    for r in((2,0,5,1.5),(1,1,1.5,4),(6.5,1,1.5,4)): p.rect(*r,hx('c9cad0'))
+    p.rect(0,4.5,9,7,YEL); p.rect(4,7,1,2.5,INK)
+def people(p,n,on):
+    p.box(0,0,74,22,DARK if on else BLACK,YEL if on else None)
+    for i in range(n): x=6+i*6.5; c=YEL if on else hx('b9bbc2'); p.rect(x+1,6.5,3,3,c); p.rect(x,10.5,5,5,c)
 def pieces(k):
     """name: (picture, layer, how far its corner is from the place that the plugin names)"""
     o={}; add=lambda n,layer,w,h,f:o.update({n:(draw(k,w,h,f),layer,0,0)})
@@ -171,7 +192,7 @@ def pieces(k):
     for w in(20,26,32,38,44): add(f'tag_{w}',2,w,11,lambda p:p.box(0,0,w,11))
     add('size',4,52,16,lambda p:(p.box(0,0,52,16),p.rect(5,7.5,5,1,WHITE),p.text('Size',26,4.5,WHITE,1,True),p.rect(42,7.5,5,1,WHITE),p.rect(44,5.5,1,5,WHITE)))
     add('fit',4,52,16,lambda p:(button(p,52,16,'yellow'),p.text('Resize',26,4,INK,1,True)))
-    add('up',2,42,15,lambda p:button(p,42,15,'grey')); [add(f'main_{c}',2,104,20,lambda p:button(p,104,20,c)) for c in BUTTONS]
+    add('up',2,42,15,lambda p:button(p,42,15,'grey')); [add(f'main_{c}',2,104,20,lambda p:button(p,104,20,c)) for c in('yellow','grey','green')]
     for of in range(1,6):
         for n in range(of+1): add(f'bar_{n}_{of}',2,24,3,lambda p:[p.rect(i*(25/of),0,25/of-1,3,YEL if i<n else (255,255,255,60)) for i in range(of)])
     for n,c in KINDS.items(): add('quest_'+n,1,216,30,lambda p:quest(p,c,False)); add(f'quest_{n}_on',1,216,30,lambda p:quest(p,c,True))
@@ -187,6 +208,15 @@ def pieces(k):
     for w in(*WEAPONS,*STORE): im=pile(STORE[w],56 if isinstance(STORE[w][0],int) else 44,34,k) if w in STORE else weapon(w,56,30,k); o['store_'+w]=(im,2,-(im.width//2),-(im.height//2))
     return o
 
+def play_pieces(k):
+    o={}; add=lambda n,layer,w,h,f:o.update({n:(draw(k,w,h,f),layer,0,0)})
+    for n in WORLDS: [add(f'world_{n}'+'_locked'*l,1,304,70,lambda p:world(p,n,l)) for l in(0,1)]
+    add('world_none',1,304,70,lambda p:p.box(0,0,304,70)); add('lock',2,9,12,lock); add('arrow',2,17,17,lambda p:button(p,17,17,'yellow'))
+    [add('level'+'_on'*on,1,99,26,lambda p:p.box(0,0,99,26,DARK if on else BLACK,YEL if on else None)) for on in(0,1)]
+    for n in range(1,6): [add(f'party_{n}'+'_on'*on,1,74,22,lambda p:people(p,n,on)) for on in(0,1)]
+    add('prize',2,99,20,lambda p:(p.box(0,0,99,20),p.put(coin(k,11),5,4.5))); [add(f'go_{c}',2,99,20,lambda p:button(p,99,20,c)) for c in('green','grey','red')]
+    return o
+
 def small(im):
     """256 colours when nothing is see-through: a quarter of the download."""
     return im.convert('RGB').quantize(256,Image.MEDIANCUT,dither=Image.FLOYDSTEINBERG) if im.getchannel('A').getextrema()[0]==255 and im.width*im.height>4000 else im
@@ -199,7 +229,7 @@ def main():
     os.makedirs(T); Image.new('RGBA',(1,9),(0,0,0,1)).save(f'{T}/hit.png'); write('hit',[{'type':'bitmap','file':'boomcity:font/menus/hit.png','height':9,'ascent':7,'chars':['\ue0ff']}])
     for size,(k,lines) in SIZES.items():
         os.makedirs(f'{T}/{size}'); code=0xE100; by={0:[],1:[],2:[],4:[],5:[]}; where={}
-        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {})}
+        todo={**{n:(f(k,lines),0,0,0) for n,f in(('guns',guns),('quests',quests),('store',store))},**pieces(k),**({'open_'+n:(opening(n),5 if n=='none' else 0,0,0) for n in OPEN} if size=='s' else {}),'play':(play(k,lines),0,0,0),**play_pieces(k)}   # new ones at the end: the numbers of the older ones stay, so an older plugin still works with this pack
         for n,(im,layer,dx,dy) in todo.items():
             if im.height%2: q=Image.new('RGBA',(im.width,im.height+1)); q.paste(im); im=q
             out=[]
