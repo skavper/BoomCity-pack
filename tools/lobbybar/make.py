@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "menus")]
 from models import render
+import clipping
 import gennie
 
 PACK = HERE.parents[1] / "pack"
@@ -45,7 +46,7 @@ def models():
         pic = gennie.texture(made)
         (gennie.grey(pic) if made != name else pic).save(A / f"textures/item/lobby/{name}.png")
         (A / f"models/item/lobby/{name}.json").write_text(json.dumps({"textures": {"0": f"boomcity:item/lobby/{name}", "particle": f"boomcity:item/lobby/{name}"},
-            "elements": gennie.rounded(gennie.boxes(made)), "display": DISPLAY}, separators=(",", ":")) + "\n", newline="\n")
+            "elements": clipping.settle(gennie.rounded(gennie.boxes(made))), "display": DISPLAY}, separators=(",", ":")) + "\n", newline="\n")
         (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}) + "\n", newline="\n")
 
 
