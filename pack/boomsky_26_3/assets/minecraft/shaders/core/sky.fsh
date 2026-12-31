@@ -7,6 +7,7 @@
 
 layout(location = 0) in vec3 direction;
 layout(location = 1) flat in int kind;
+layout(location = 2) flat in float light;
 
 layout(location = 0) out vec4 fragColor;
 
@@ -188,10 +189,10 @@ vec3 planet(vec3 d) {
     return mix(c, cloud, k.x * 0.70 * smoothstep(0.02, 0.17, d.y));
 }
 
-vec3 sky(vec3 d, int kind) {
+vec3 sky(vec3 d, int kind, float light) {
     if (d.y < -0.01) return FogColor.rgb;
     vec3 c = kind == 2 ? sunset(d) : kind == 3 ? voxel(d) : kind == 4 ? night(d) : kind == 5 ? war(d) : kind == 6 ? planet(d) : day(d);
-    c = mix(FogColor.rgb, c, smoothstep(-0.01, 0.07, d.y));
+    c = mix(FogColor.rgb, c * light, smoothstep(-0.01, 0.07, d.y));
     c += (hash(gl_FragCoord.xy) - 0.5) / 255.0;                                         // no stripes in the soft colours
     return mix(c, FogColor.rgb, smoothstep(0.6, 1.0, 16.0 / max(FogSkyEnd, 0.001)));     // blindness and under water, like the game
 }
@@ -201,5 +202,5 @@ void main() {
         fragColor = vec4(FogColor.rgb, 1.0);      // mist under the city and not a black hole
         return;
     }
-    fragColor = vec4(sky(normalize(direction), kind), 1.0);
+    fragColor = vec4(sky(normalize(direction), kind, light), 1.0);
 }
