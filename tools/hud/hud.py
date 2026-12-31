@@ -8,6 +8,7 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/n0 to n7        the party list, one for each row: the box and the name
         hud/m0 to m7        the money in that row
         hud/s1 s2 s3        the three boxes for operators
+        hud/t1              one of them under the minimap, in a match
         hud/b2 b3 b4        the box of the building that somebody attacks: all its pictures and its name. The number is the line where it starts
         hud/c2 c3 c4        the money in it
         hud/d2 d3 d4        the ID in it, in tiny letters
@@ -28,6 +29,7 @@ BLACK = 122                      # how dark the boxes are, of 255
 TOP, STEP, BOX = 4, 17, 14       # the first line, the next one, and how high a box is
 ROWS, ROW, ROW_STEP = 8, 22, 24  # the party list
 FIRST, SECOND = 3, 22            # where the game puts the names of the first and the second boss bar
+MAP = 85                         # how much lower the one box for operators is in a match, under the minimap
 BUILDING, STRIP = 32, 4          # how high the box of a building is, and the bar in it
 PIECES = [1, 2, 4, 8, 16, 32, 64, 128]
 
@@ -91,6 +93,8 @@ FACES = [
     (("6B1A0E", "FF9563", "F2653F", "C9422B"), {(2, 2): "k", (3, 3): "k", (6, 2): "k", (5, 3): "k", (3, 6): "k", (4, 5): "k", (5, 6): "k", (2, 7): "k", (6, 7): "k"}),
 ]
 SKULL = ["..xxxxx..", ".xwwwwwx.", "xwwwwwwwx", "xwrkwrkwx", "xwkkwkkwx", "xlllkllsx", ".xlllllx.", ".xlklklx.", "..xxxxx.."]
+# A steel beam that is cut, for the building box
+BEAM = ["lllll.lll", "sssso.sss", "..dd...d.", "..d...dd.", "llll.olll", "sssss.sss"]
 COIN = [".ygG.", "yyggG", "ygGgb", "yggGb", ".Ggb."]     # small, for the party list
 
 
@@ -220,6 +224,7 @@ def main():
     for n, g in ICONS.items():
         save("icon_" + n, icon(g, 12))
     save("coin", icon(COIN, 7))
+    save("beam", icon(BEAM, 11))
     for w in PIECES:                # white, the plugin gives it a colour. A little light at the top, darker at the bottom
         im = Image.new("RGBA", (w, STRIP))
         for y, c in enumerate((255, 236, 208, 172)):
@@ -257,13 +262,14 @@ def main():
         font(f"r{r + 1}", line(FIRST + 7 - TOP - STEP * r))
     for r in range(3):
         font(f"s{r + 1}", line(FIRST + 7 - TOP - STEP * r + RIGHT))
+    font("t1", line(FIRST + 7 - TOP - MAP + RIGHT))
     # In the world, glyphs on top of each other flicker. So there is no box here: the text display has its own background.
     font("sign", [pic("icon_" + n, chr(0xE020 + i), 9, 8) for i, n in enumerate(ICONS)] + [ascii_at(7)])
     for r in range(2, 5):
         up = FIRST + 7 - TOP - STEP * (r - 1)
         font(f"b{r}", boxes("building", BUILDING, up) + [pic(f"bar{w}", chr(0xE011 + i), STRIP, up - 14) for i, w in enumerate(PIECES)]
              + [pic("tag_" + word.lower(), chr(0xE030 + i), 9, up - 3) for i, word in enumerate(TAGS)] + [pic(f"face{i + 1}", chr(0xE038 + i), 9, up - 20) for i in range(5)]
-             + [pic("hard", "\ue040", 5, up - 22), pic("coin", "\ue010", 7, up - 21), ascii_at(up - 4)])
+             + [pic("hard", "\ue040", 5, up - 22), pic("beam", "\ue041", 11, up - 19), pic("coin", "\ue010", 7, up - 21), ascii_at(up - 4)])
         font(f"c{r}", [ascii_at(up - 21)])
         font(f"d{r}", [{"type": "bitmap", "file": tex + "tiny.png", "height": 5, "ascent": up - 22, "chars": ["".join(TINY)]}])
     heads = []
@@ -290,6 +296,7 @@ def main():
     for i, n in enumerate(ICONS):
         table.append(f"icon {n} {icon(ICONS[n], 12).getbbox()[2]}")
     table.append(f"coin {icon(COIN, 7).getbbox()[2]}")
+    table.append(f"beam {icon(BEAM, 11).getbbox()[2]}")
     table.append("tags " + " ".join(str(tag(word).width) for word in TAGS))
     table.append("tiny " + "".join(TINY) + " " + " ".join(str(len(g[0]) + 1) for g in TINY.values()))
     widths = json.loads((ROOT / "tools/boomcity_ui/art/minecraft_widths.json").read_text())
