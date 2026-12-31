@@ -10,6 +10,7 @@ sys.path.insert(0, str(HERE))
 import boards
 import clipping
 import gennie
+import simple
 import wheel
 from paint import SIDES, Atlas
 
@@ -190,6 +191,7 @@ def main():
         (A / f"models/item/plaza/{name}.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
     for name in [*MODELS, *MADE, *wheel.PICTURES]:
         (A / f"items/plaza/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": f"boomcity:item/plaza/{name}"}}) + "\n", newline="\n")
+    simple.main()
 
 
 if __name__ == "__main__":
