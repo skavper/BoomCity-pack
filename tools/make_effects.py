@@ -27,6 +27,17 @@ for i, (s, c) in enumerate(zip(SHAPES, STONE)):
             img[y*4:y*4+4, x*4:x*4+4, :3] = np.clip(cell, 0, 255); img[y*4:y*4+4, x*4:x*4+4, 3] = 255
     p = f'{fx}/textures/particle/rubble_{i}.png'; os.makedirs(os.path.dirname(p), exist_ok=True); Image.fromarray(img).save(p)
 put(f'{pack}/minecraft/particles/lava.json', {'textures': [f'boomfx:rubble_{i}' for i in range(len(SHAPES))]})
+# Soot that lies over a whole block: 4 strengths, 3 pictures of each. Black dots of one pixel, thicker for a stronger burn.
+for level, cover in enumerate((.26, .47, .66, .82)):
+    for v in range(3):
+        lump = np.kron(rng.random((4, 4)), np.ones((4, 4))); fine = rng.random((16, 16))
+        a = np.clip(cover + (lump - .5) * .28 + (fine - .5) * .3, 0.02, .94)
+        grey = np.where(rng.random((16, 16)) < .06, 62, 14)          # a few flakes of ash
+        img = np.dstack([grey, grey * .95, grey * .9, a * 255]).astype(np.uint8)
+        p = f'{fx}/textures/block/soot_{level}_{v}.png'; os.makedirs(os.path.dirname(p), exist_ok=True); Image.fromarray(img).save(p)
+        put(f'{fx}/models/soot/{level}_{v}.json', {'textures': {'a': f'boomfx:block/soot_{level}_{v}', 'particle': '#a'}, 'elements': [
+            {'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': {n: {'texture': '#a'} for n in ('up', 'down', 'north', 'south', 'east', 'west')}}]})
+        put(f'{fx}/items/soot/{level}_{v}.json', {'model': {'type': 'model', 'model': f'boomfx:soot/{level}_{v}'}})
 mats = sorted(f[:-5] for f in os.listdir(f'{pack}/boom/items'))
 for b in mats:
     t = f'boom:block/{b}'
