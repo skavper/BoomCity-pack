@@ -47,22 +47,22 @@ def main():
     worlds,levels=yml('worlds'),yml('levels'); assert[w['id'] for w in worlds]==[c[0] for c in CITIES]
     todo=[]                         # name, picture, corner on the page, how wide, line of text (what is on top is on a later line)
     im=new(); w=block(im,'CHOOSE YOUR CITY',0,0); todo.append(('page',mark(im,'page',unit=344,b=w),-12,-12,344,0))
-    im=new(); [block(im,c[0].upper(),0,8*i) for i,c in enumerate(CITIES)]; block(im,'x',50,0,{'x':' '.join(SKULL)}); todo.append(('hero',mark(im,'hero',unit=306),7,27,306,1))
+    im=new(); [block(im,c[0].upper(),0,8*i) for i,c in enumerate(CITIES)]; block(im,'x',50,0,{'x':' '.join(SKULL)}); todo.append(('hero',mark(im,'hero',unit=306),7,20,306,1))
     for i,(n,houses,blocks) in enumerate(CITIES):
         for l,level in enumerate(levels):
             im=Image.new('RGBA',(256,256),(255,255,255,0)); words(im,f'{houses} houses',0,7.6,7.5,700,(255,255,255,255),98); words(im,f'{blocks} blocks to break',0,17,7,500,(208,209,212,255),98)
             words(im,f"${money(float(worlds[i]['prize'])*float(level['prize']))}",98-1-ImageFont.truetype(f'{HERE}/font/NotoSans-700.ttf',7.5*256/98).getlength(f"${money(float(worlds[i]['prize'])*float(level['prize']))}")*98/256,-0+7.6,7.5,700,(255,225,117,255),98)
-            todo.append((f'info_{i}_{l}',mark(im,'info',i,unit=98),23,80,98,5))
-        im=new(); w=block(im,n.upper(),0,0); todo.append((f'tab_{i}',mark(im,'tab',i,unit=62,b=w),7+61.25*i,115,62,1))
-        for f in range(48): todo.append((f'city_{i}_{f}',mark(Image.open(f'{HERE}/cities/{n}_{f}.png'),'city',i,f,152),132,11,152,3))
-        todo.append((f'small_{i}',f'city_{i}_6',8.5+61.25*i,104.5,58,3))
+            todo.append((f'info_{i}_{l}',mark(im,'info',i,unit=98),23,73,98,5))
+        im=new(); w=block(im,n.upper(),0,0); todo.append((f'tab_{i}',mark(im,'tab',i,unit=62,b=w),7+61.25*i,106,62,1))
+        for f in range(48): todo.append((f'city_{i}_{f}',mark(Image.open(f'{HERE}/cities/{n}_{f}.png'),'city',i,f,152),132,4,152,3))
+        todo.append((f'small_{i}',f'city_{i}_6',8.5+61.25*i,95.5,58,3))
     for l,v in enumerate(levels):
-        im=new(); words(im,v['title'],8,9.7,7.5,700,(30,30,31,255),100); words(im,f"{v['win-percent']}% in {v['minutes']} min",8,17.6,6.5,500,(72,73,74,255),100); todo.append((f'level_{l}',mark(im,'chip',5,unit=100,b=98),7,158,100,1))
+        im=new(); words(im,v['title'],8,9.7,7.5,700,(30,30,31,255),100); words(im,f"{v['win-percent']}% in {v['minutes']} min",8,17.6,6.5,500,(72,73,74,255),100); todo.append((f'level_{l}',mark(im,'chip',5,unit=100,b=98),7,149,100,1))
     for n,(title,line) in{1:('Solo','just you'),2:('Duo','up to 2'),3:('Trio','up to 3'),4:('Squad','up to 4'),5:('Squad','up to 5')}.items():
         im=new(); words(im,title,8,9.7,7.5,700,(30,30,31,255),100); words(im,line,8,17.6,6.5,500,(72,73,74,255),100); d=ImageDraw.Draw(im); k=2.56
         for j in range(n): x=(80-j*6)*k; d.rectangle((x+k*.5,7*k,x+k*3.5,10*k-1),fill=(30,30,31,255)); d.rectangle((x,10.6*k,x+k*4-1,14.6*k),fill=(30,30,31,255))
-        todo.append((f'party_{n}',mark(im,'chip',6,unit=100,b=88),108,158,100,1))
-    im=new(); block(im,'PLAY',0,0); todo.append(('play',mark(im,'play',7,unit=114,b=112),199,158,114,1)); todo.append(('wave',mark(new(),'wave',unit=320),0,0,320,6))
+        todo.append((f'party_{n}',mark(im,'chip',6,unit=100,b=88),108,149,100,1))
+    im=new(); block(im,'PLAY',0,0); todo.append(('play',mark(im,'play',7,unit=114,b=112),199,149,114,1)); todo.append(('wave',mark(new(),'wave',unit=320),0,0,320,6))
     chars={}; meta={}
     for n,im,*_ in todo:
         if isinstance(im,str): continue

@@ -102,7 +102,7 @@ vec3 menuTurn(vec2 to, int city, float pictures) { // z: how sure it is, from 0 
         move = aim - vec2(p.x * ca + p.z * sa, v.x * tilt.x + v.y * tilt.y) / (v.y * tilt.x - v.x * tilt.y);
         from += move;
     }
-    return vec3(vec2(from.x / K + 1.0, 0.83203125 - from.y / K) * 128.0, clamp(4.0 - length(move) * 128.0 / K, 0.0, 1.0));
+    return vec3(vec2(from.x / K + 1.0, 0.83203125 - from.y / K) * 128.0, clamp(3.0 - length(move) * 42.0 / K, 0.0, 1.0));
 }
 // How deep a button is pressed, from 0 to 1.
 float menuPress(float s, bool me) {
@@ -138,7 +138,7 @@ vec3 menuSky(int i, vec2 at, vec2 size, float t) {
     return c;
 }
 vec2 menuFrom(int what) { // the middle of what was clicked
-    return what < 5 ? vec2(37.5 + 61.25 * float(what), 135.0) : what == 5 ? vec2(57.0, 171.0) : what == 6 ? vec2(153.0, 171.0) : vec2(256.0, 171.0);
+    return what < 5 ? vec2(37.5 + 61.25 * float(what), 126.0) : what == 5 ? vec2(57.0, 162.0) : what == 6 ? vec2(153.0, 162.0) : vec2(256.0, 162.0);
 }
 bool menuDraw(out vec4 color) {
     color = vec4(0.0);
@@ -161,7 +161,7 @@ bool menuDraw(out vec4 color) {
 
     if (what.r == 1) { // the page and its frame. q 12, 12 is the corner of the page
         float grow = opens ? menuBack(s / 0.32) : 1.0;
-        vec2 p = floor(q - 12.0) + 0.5, mid = vec2(160.0, 94.0), half1 = floor(mid * max(grow, 0.02)), r = abs(p - mid) - half1;
+        vec2 p = floor(q - 12.0) + 0.5, mid = vec2(160.0, 89.5), half1 = floor(mid * max(grow, 0.02)), r = abs(p - mid) - half1;
         float d = max(r.x, r.y);
         vec2 f = p - mid + half1, whole = 2.0 * half1;
         float round1 = 2.0 * (whole.x + whole.y), along = r.y > r.x ? (f.y < half1.y ? f.x : whole.x + whole.y + whole.x - f.x) : (f.x > half1.x ? whole.x + f.y : 2.0 * whole.x + whole.y + whole.y - f.y);
@@ -171,13 +171,13 @@ bool menuDraw(out vec4 color) {
         float hit = clicked < 14 ? exp(-s * 5.0) : 0.0;
         if (d < 0.0) {
             vec2 g = (p - mid) / max(grow, 0.02) + mid;
-            color = vec4(g.y < 20.0 ? menuHex(0x48494A) : g.y < 21.0 ? menuHex(0x6D6D6E) : g.y < 22.0 ? LINE : menuHex(0x313233), 1.0);
+            color = vec4(g.y < 15.0 ? menuHex(0x48494A) : g.y < 16.0 ? menuHex(0x6D6D6E) : g.y < 17.0 ? LINE : menuHex(0x313233), 1.0);
             vec2 g1 = (q - 12.0 - mid) / max(grow, 0.02) + mid;
             float w = float(wide.b);
-            vec2 o = vec2(floor(160.0 - w * 0.5), 6.5);
+            vec2 o = vec2(floor(160.0 - w * 0.5), 4.0);
             if (menuArt(g1 - o, 1.0, ivec2(0), ivec2(wide.b, 7))) color.rgb = vec3(1.0);
             else if (menuArt(g1 - o - 1.0, 1.0, ivec2(0), ivec2(wide.b, 7))) color.rgb *= 0.6;
-            vec2 x = floor(g1 - vec2(304.0, 6.0));
+            vec2 x = floor(g1 - vec2(304.0, 4.0));
             if (menuIn(x, vec2(0.0), vec2(8.0, 7.0)) && (x.x == x.y || x.x == x.y + 1.0 || x.x == 6.0 - x.y || x.x == 7.0 - x.y)) color.rgb = vec3(1.0);
         } else if (d < 5.0) {
             vec3 c = d < 1.0 || d >= 4.0 ? LINE : mix(menuHex(0x48494A), tint, 0.25 + 0.75 * run);
@@ -241,8 +241,8 @@ bool menuDraw(out vec4 color) {
             float w = 50.0 + 6.0 * on;
             texel = (at - vec2(29.5, 10.0 + down - lift)) * 256.0 / w + vec2(128.0, 106.5);
             step1 *= 58.0 / w;
-            turn = 0.9 * sin(t * 0.8 + float(i));
-        } else { // q 0, 0 is 132, 11 on the page
+            turn = 0.5 * sin(t * 0.8 + float(i));
+        } else { // q 0, 0 is 124, -17 seen from the corner of the big window, which counts as 8, 28 here
             float now = mod(ticks, 240.0) / 5.0;
             turn = now - n;
             if (turn < -24.0) turn += 48.0;
@@ -259,7 +259,7 @@ bool menuDraw(out vec4 color) {
         if (texel.x < 0.0 || texel.y < 0.0 || texel.x > 256.0 || texel.y > 213.0) return true;
         vec3 from = menuTurn(texel, i, turn);
         vec4 c = menuPicture(from.xy, 213.0, step1);
-        if (c.a > 0.0) color = vec4(c.rgb / c.a, smoothstep(0.3, 0.7, c.a) * a * come * from.z);
+        if (c.a > 0.0) color = vec4(c.rgb / c.a, smoothstep(0.3, 0.7, c.a) * a * come * (small ? 1.0 : from.z));
         return true;
     }
     if (what.r == 6 || what.r == 7) { // 6 the grey buttons for how hard and how many, 7 play. q 1, 1 is the corner
@@ -287,7 +287,7 @@ bool menuDraw(out vec4 color) {
         return true;
     }
     if (what.r == 8 && clicked < 14 && s < 0.6) { // the wave after a click, over everything on the page. q 0, 0 is the corner of the page
-        if (q.y >= 188.0) return true;
+        if (q.y >= 179.0) return true;
         vec2 r = abs(floor(q) + 0.5 - menuFrom(clicked));
         float w = floor(s * 300.0 / 4.0) * 4.0, m = max(r.x, r.y), ring = m > w - 6.0 && m < w ? 1.0 : m > w - 14.0 && m < w - 10.0 ? 0.4 : 0.0;
         color = vec4(mix(tint, vec3(1.0), 0.6), ring * (1.0 - s / 0.6) * 0.3);
