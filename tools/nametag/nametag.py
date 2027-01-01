@@ -14,13 +14,14 @@ spec = importlib.util.spec_from_file_location("hud", ROOT / "tools/hud/hud.py")
 hud = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hud)
 
-# What the sellers at the Hub have in the block instead of a level (Hub.java of BoomVoxels): hammers, launchers, bombs, gadgets, vehicles
+# What the sellers at the Hub have in the block instead of a level (Hub.java of BoomVoxels): hammers, launchers, bombs, gadgets, vehicles, the pilot
 ICONS = (
     "#######..|########.|#######..|...#.....|...#.....|...#.....|...#.....|...#.....|...#.....",
     "......###|.....####|....####.|.#.####..|.#####...|..###....|.#####...|#..#.....|#........",
     "......#.#|.....#...|...##..#.|..####...|.######..|.######..|.######..|..####...|.........",
     ".....##..|....##...|...##....|..#######|.....##..|....##...|...##....|..##.....|..#......",
     ".........|...####..|########.|...#####.|.........|.#######.|#.#.#.#.#|.#######.|.........",
+    ".#######.|....#....|..####..#|.##..####|.#######.|..####...|...#.#...|.######..|.........",
 )
 HIGH = 23           # 3 + a line of 7 + 3 + a line of 7 + 3
 TOP = 20            # the ascent that puts the top of the box 3 over the first of two lines
