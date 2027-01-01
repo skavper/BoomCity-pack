@@ -786,13 +786,8 @@ bool skillDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, ivec3 d
         color = vec4(0.012, 0.016, 0.03, 0.74 * (event == 1 ? menuOut(s / 0.25) : 1.0));
         return true;
     }
-    if (what.r == 62) { // the X, and a dark line around the page. q 12, 12 is the corner of the page
-        // The game draws a white line around the text after every click, until the next page comes. This one lies on top of it. Where it is depends on the size:
-        // green says where it ends below, and blue where it starts above.
-        vec2 p = q - 12.0, from = vec2(0.0, -4.0 - float(data.b & 15) / 16.0), to = vec2(400.0, 170.0 + float(data.g) / 8.0), edge = min(p - from, to - p);
-        float d = min(edge.x, edge.y);
-        if (d < -px * 0.5) return true;
-        if (d < 1.4) color = vec4(0.045, 0.055, 0.085, 1.0);
+    if (what.r == 62) { // the X. q 12, 12 is the corner of the page
+        vec2 p = q - 12.0;
         vec2 x = (p - vec2(390.0, 9.0)), y = x - vec2(0.0, 1.2);
         float far = min(abs(x.x - x.y), abs(x.x + x.y)) * 0.7071, shade = min(abs(y.x - y.y), abs(y.x + y.y)) * 0.7071;
         if (max(abs(x.x), abs(x.y)) < 5.0 && far < 1.2) color = vec4(1.0);
