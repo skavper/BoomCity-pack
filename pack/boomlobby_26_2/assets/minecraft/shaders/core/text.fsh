@@ -709,8 +709,10 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
 }
 // ----- end of SHOP -----
 // ===== CARD: "WELL DONE!", see tools/card. vertexColor: red = age in ticks, green = which picture, blue = pixels of the screen for one of the interface =====
-// The letters W E L D O N ! with 5 x 7 squares: the 4 rows at the top and the 3 under them, 5 bits each.
-const ivec2 CARD_ABC[7] = ivec2[7](ivec2(0x8C635, 0x56AA), ivec2(0xFC21E, 0x421F), ivec2(0x84210, 0x421F), ivec2(0xF4631, 0x463E), ivec2(0x74631, 0x462E), ivec2(0x8E6B5, 0x4E31), ivec2(0x21084, 0x1004));
+// The letters W E L D O N ! are 9 squares high. Each number is a row of one, its first bit is on the left.
+const int CARD_ABC[63] = int[63](455, 455, 471, 471, 511, 511, 511, 495, 198, 63, 63, 7, 31, 31, 7, 7, 63, 63, 7, 7, 7, 7, 7, 7, 7, 63, 63, 31, 63, 119, 119, 119, 119, 119, 63, 31, 62, 127, 119, 119, 119, 119, 119, 127, 62, 231, 239, 239, 255, 255, 247, 247, 231, 231, 7, 7, 7, 7, 7, 2, 0, 7, 7);
+const int CARD_WIDE[7] = int[7](9, 6, 6, 7, 7, 8, 3), CARD_AT[10] = int[10](0, 10, 17, 24, 0, 34, 42, 50, 59, 66);     // how wide they are, and where each one of the words starts
+const float CARD_ALL = 69.0;
 const int CARD_WORD[10] = int[10](0, 1, 2, 2, -1, 3, 4, 5, 1, 6);
 const vec3 CARD_PARTY[6] = vec3[6](vec3(1.0, 0.36, 0.32), vec3(1.0, 0.80, 0.24), vec3(0.42, 0.85, 0.40), vec3(0.34, 0.68, 1.0), vec3(0.78, 0.48, 1.0), vec3(1.0, 1.0, 1.0));
 float cardHash(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.547); }
@@ -719,17 +721,15 @@ float cardBack(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - 3.2 * p * p
 void cardOver(inout vec4 under, vec3 c, float a) { float all = a + under.a * (1.0 - a); under = vec4(all > 0.0 ? (c * a + under.rgb * under.a * (1.0 - a)) / all : vec3(0.0), all); }
 bool cardBit(int l, vec2 p) {
     ivec2 c = ivec2(floor(p));
-    if (c.x < 0 || c.x > 4 || c.y < 0 || c.y > 6) return false;
-    return c.y < 4 ? ((CARD_ABC[l].x >> ((3 - c.y) * 5 + 4 - c.x)) & 1) == 1 : ((CARD_ABC[l].y >> ((6 - c.y) * 5 + 4 - c.x)) & 1) == 1;
+    return c.x >= 0 && c.x < 9 && c.y >= 0 && c.y < 9 && ((CARD_ABC[l * 9 + c.y] >> c.x) & 1) == 1;
 }
-// 0 nothing, 1 the dark line around, 2 the side under it, 3 the face
+// 0 nothing, 1 the thick dark line around, 2 the side under it, 3 the face
 int cardLetter(int l, vec2 p) {
     if (cardBit(l, p)) return 3;
-    if (p.x < -0.6 || p.x > 5.6 || p.y < -0.6 || p.y > 8.4) return 0;
-    if (cardBit(l, p - vec2(0.0, 0.5)) || cardBit(l, p - vec2(0.0, 0.9))) return 2;
+    if (cardBit(l, p - vec2(0.0, 0.5)) || cardBit(l, p - vec2(0.0, 1.0))) return 2;
     for (int i = 0; i < 4; i++) {
-        vec2 o = vec2(i < 2 ? -0.5 : 0.5, (i & 1) == 0 ? -0.5 : 0.5);
-        if (cardBit(l, p + o) || cardBit(l, p + o - vec2(0.0, 0.9))) return 1;
+        vec2 o = vec2(i < 2 ? -0.75 : 0.75, (i & 1) == 0 ? -0.75 : 0.75);
+        if (cardBit(l, p + o) || cardBit(l, p + o - vec2(0.0, 1.0))) return 1;
     }
     return 0;
 }
@@ -747,7 +747,7 @@ vec4 cardPose(int kind, int i, float t) {
     }
     float p = (t - 2.0) / 7.0;                      // thrown out of the middle
     float shake = 3.0 * exp(-max(t - 3.0, 0.0) * 0.22);
-    return vec4((29.0 - n * 6.0 - 2.5) * 4.0 * (1.0 - cardBack(p)) + shake * (cardHash(floor(t * 1.5)) - 0.5) * 2.0, shake * (cardHash(floor(t * 1.5) + 9.0) - 0.5) * 2.0,
+    return vec4((CARD_ALL * 0.5 - float(CARD_AT[i] + 3)) * 4.0 * (1.0 - cardBack(p)) + shake * (cardHash(floor(t * 1.5)) - 0.5) * 2.0, shake * (cardHash(floor(t * 1.5) + 9.0) - 0.5) * 2.0,
         0.25 + 0.75 * cardBack(p) + 0.25 * sin(clamp((t - 7.0) / 5.0, 0.0, 1.0) * 3.14159), clamp(p * 5.0, 0.0, 1.0));
 }
 // Squares that fly out of a place and fall. All fall equally fast, so every one stays in its own slice of a circle, and only one slice has to be looked at.
@@ -836,14 +836,14 @@ bool cardDraw(out vec4 color) {
     for (int j = 0; j < 10; j++) {
         int l = CARD_WORD[j];
         if (l < 0) continue;
-        float start = float(j) * 6.0 - (j > 8 ? 4.5 : j > 4 ? 3.0 : 0.0);      // the space is half as wide
+        float half1 = float(CARD_WIDE[l]) * 0.5, start = float(CARD_AT[j]);
         vec4 pose = cardPose(kind, j, t);
         if (pose.w <= 0.0) continue;
-        vec2 o = (q - vec2((start + 2.5 - 27.5 + 0.8) * U + pose.x, cy + pose.y)) / (U * pose.z) + vec2(2.5, 3.5);
-        if (o.x < -0.6 || o.x > 5.6 || o.y < -0.6 || o.y > 8.5) continue;
+        vec2 o = (q - vec2((start + half1 - CARD_ALL * 0.5) * U + pose.x, cy + pose.y)) / (U * pose.z) + vec2(half1, 4.5);
+        if (o.x < -0.8 || o.x > half1 * 2.0 + 0.8 || o.y < -0.8 || o.y > 10.8) continue;
         int part = cardLetter(l, o);
         if (part == 0) continue;
-        float y = clamp(o.y / 7.0, 0.0, 1.0);
+        float y = clamp(o.y / 9.0, 0.0, 1.0);
         vec3 face, low;
         if (kind == 0) {
             face = y < 0.42 ? mix(vec3(1.0, 0.97, 0.74), vec3(1.0, 0.86, 0.36), y / 0.42) : mix(vec3(1.0, 0.76, 0.20), vec3(0.95, 0.58, 0.08), (y - 0.42) / 0.58);
