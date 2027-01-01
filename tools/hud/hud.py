@@ -14,6 +14,7 @@ Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecra
         hud/d2 d3 d4        the ID in it, in tiny letters
         hud/head            the pixels of the heads
         hud/level           the level bar at the bottom, and hud/level_high the same one above the hotbar of the lobby
+        hud/goal            the arrow over the building that the objective is, in the world
         hud/sign            icons and letters for text in the world
 Everything of the party list is LEFT too low, and the boxes for operators RIGHT. text.vsh (BoomCity, weapons/tools) brings them to
 the edge of the screen and keeps their colours. In a game without that shader they are not there."""
@@ -149,6 +150,18 @@ def tag(word):
     return im
 
 
+def goal():
+    """An arrow that points down, in the two reds of the one in the box of the objective (kind 15 in tools/map/map.fsh.glsl)."""
+    rows = ["...xxxxx...", "...xabbx...", "...xabbx...", "...xabbx...", "xxxxabbxxxx", "xaaaabbbbbx", ".xaaabbbbx.", "..xaabbbx..", "...xabbx...", "....xbx....", ".....x....."]
+    colors = {"x": "120A0A", "a": "FF8A7E", "b": "E0503F"}
+    im = Image.new("RGBA", (11, 11))
+    for y, line in enumerate(rows):
+        for x, c in enumerate(line):
+            if c != ".":
+                im.putpixel((x, y), rgba(colors[c]))
+    return im
+
+
 def face(n):
     im = Image.new("RGBA", (9, 9))
     grid, colors, more = (FACE, dict(zip("x123", FACES[n][0])), FACES[n][1]) if n < len(FACES) else (SKULL, {"x": "2A2230", "k": "2A2230", "r": "FF4A3D"}, {})
@@ -265,6 +278,8 @@ def main():
     font("t1", line(FIRST + 7 - TOP - MAP + RIGHT))
     # In the world, glyphs on top of each other flicker. So there is no box here: the text display has its own background.
     font("sign", [pic("icon_" + n, chr(0xE020 + i), 9, 8) for i, n in enumerate(ICONS)] + [ascii_at(7)])
+    save("goal", goal())
+    font("goal", [pic("goal", "\ue000", 11, 10)])
     for r in range(2, 5):
         up = FIRST + 7 - TOP - STEP * (r - 1)
         font(f"b{r}", boxes("building", BUILDING, up) + [pic(f"bar{w}", chr(0xE011 + i), STRIP, up - 14) for i, w in enumerate(PIECES)]

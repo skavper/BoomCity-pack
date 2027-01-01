@@ -19,11 +19,32 @@ sys.path.insert(0,f'{HERE}/../menus'); from models import rot,load,tex
 THINGS={'basic_hammer':'boomcity:item/basic_hammer','hammer':'boomcity:item/sledgehammer','wrecker':'boomcity:item/wrecker','mega_hammer':'boomcity:item/mega_hammer','rocket':'boomweapons:item/rpg/full','missile':'boomweapons:item/rpg/full',
  **{n:f'boomweapons:item/{n}/full' for n in('starter','grenade','drum','mortar','quad','guided','cluster','inferno','drill','swarm','titan','rail')},'dynamite':'boomweapons:item/dynamite','big_bomb':'boomweapons:item/big_bomb',**{n:f'boomweapons:item/gadget/{n}' for n in('c4','quake','cryo','storm','ball','tornado','airstrike','laser','blackhole','meteor')},'jet':'warjet:item/jet/far'}
 CELLS=132                                  # along the longest side
+# The garage: what BoomVehicles can drive, from vehicle_models.json of BoomCity, each vehicle with the gun it comes with (Gear.java).
+VEHICLES={'veh_buggy':'gun_mg','veh_truck':'gun_mg','veh_apc':'gun_minigun','veh_tank':'gun_cannon','veh_carrier':'gun_missiles','veh_titan':'gun_twin'}
+MODELS=f'{HERE}/../../../boomcity/vehicles/src/main/resources/vehicle_models.json'
 LESS={'meteor':100}                         # for things with so many details that they do not fit in one picture
 SIDES={'west':(0,-1),'east':(0,1),'down':(1,-1),'up':(1,1),'north':(2,-1),'south':(2,1)}
+def vehicle(name):
+    """All parts of a vehicle or of a part for it in one model. A block is 16."""
+    every=json.load(open(MODELS)); out={'elements':[],'textures':{}}
+    def add(name,at):
+        for p in every[name]['parts']:
+            if 'model' not in p: continue
+            j=load(A,'boomvehicles:item/'+p['model']); k=p['scale']; move=(np.array(p['middle'])+at)*16-8*k
+            out['textures'].update({f"{p['model']}/{t}":v for t,v in j['textures'].items()})
+            for e in j['elements']:
+                e={**e,**{q:list(np.array(e[q])*k+move) for q in('from','to')},'faces':{f:{**q,'texture':f"#{p['model']}/{q['texture'][1:]}"} for f,q in e['faces'].items()}}
+                if 'rotation' in e: e['rotation']={**e['rotation'],'origin':list(np.array(e['rotation']['origin'])*k+move)}
+                out['elements'].append(e)
+    add(name,np.zeros(3))
+    if name in VEHICLES: add(VEHICLES[name],np.array(every[name]['mounts']['main']))
+    return out
+def garage():
+    """Everything of the garage that has a model by now."""
+    every=json.load(open(MODELS)); return [n for n in every if not n.endswith('_left') and VEHICLES.get(n,n) in every]
 def cells(name,most=CELLS):
-    """Gives which colour every cell has (x, y, z, 4), alpha 0 for air."""
-    j=load(A,name); E=[]; textures={}
+    """Gives which colour every cell has (x, y, z, 4), alpha 0 for air. name: of a model, or the model."""
+    j=load(A,name) if isinstance(name,str) else name; E=[]; textures={}
     for e in j['elements']:
         a,b=np.array(e['from'],float),np.array(e['to'],float); q=e.get('rotation'); R=np.eye(3); o=np.zeros(3)
         if q: o=np.array(q['origin'],float); R=rot(q['axis'],q['angle']) if 'axis' in q else rot('z',q.get('z',0))@rot('y',q.get('y',0))@rot('x',q.get('x',0))
@@ -109,6 +130,12 @@ OWN={'plan':plan,'crate':crate,'coin':coin}
 TILT={'basic_hammer':38,'hammer':38,'wrecker':38,'mega_hammer':38}
 if __name__=='__main__':
     os.makedirs(f'{HERE}/gear',exist_ok=True)
-    for n in sys.argv[1:] or [*THINGS,*OWN]:
+    for n in sys.argv[1:] or [*THINGS,*OWN,*garage()]:
         if THINGS.get(n)==THINGS['rocket'] and n!='rocket': continue          # the same model, make.py takes the picture of rocket
-        print(n); pack(OWN[n]() if n in OWN else cells(THINGS[n],LESS.get(n,CELLS)),TILT.get(n,0)).save(f'{HERE}/gear/{n}.png',optimize=True)
+        print(n); most=LESS.get(n,CELLS)
+        while True:
+            try: im=pack(OWN[n]() if n in OWN else cells(THINGS[n] if n in THINGS else vehicle(n),most),TILT.get(n,0)); break
+            except AssertionError:
+                if n in THINGS or n in OWN or most<80: raise
+                most-=8                                                        # a vehicle with many details gets bigger cells by itself
+        im.save(f'{HERE}/gear/{n}.png',optimize=True)
