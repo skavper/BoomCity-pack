@@ -278,7 +278,7 @@ bool logDraw(vec2 q, ivec3 what, ivec3 wide, int green, int clicked, float s, fl
     }
     return true;
 }
-// ----- SHOP: the weapons, the quests and the store, /menu. From tools/shop/shop.glsl. Its kinds are 40 to 50, and the other pages are in menu.glsl and changelog.glsl.
+// ----- SHOP: the weapons, the quests and the store, /menu. From tools/shop/shop.glsl. Its kinds are 40 to 51, and the other pages are in menu.glsl and changelog.glsl.
 // The green of the colour means something else for every kind, see below and ShopPage.java. clicked: 0 a tab, 1 a weapon, 2 bought, 3 equipped, 4 to 6 an upgrade,
 // 7 the first click on Buy, 8 not possible, 9 a part of a page, 10 a paid quest, 14 nothing, 15 it opens. Next to the secret pixel, fourth from the right: how big it is -----
 const vec2 SHOP = vec2(400.0, 179.0);
@@ -455,8 +455,8 @@ bool shopSpark(vec2 p, vec2 from, float s, out vec3 c) { // bits that fly after 
     }
     return false;
 }
-const vec2 SHOP_CARD[4] = vec2[4](vec2(39.0, 41.0), vec2(100.0, 62.0), vec2(203.0, 62.0), vec2(39.0, 62.0));
-const vec2 SHOP_STAGE[3] = vec2[3](vec2(178.0, 64.0), vec2(281.0, 62.0), vec2(281.0, 127.0));
+const vec2 SHOP_CARD[6] = vec2[6](vec2(39.0, 41.0), vec2(100.0, 62.0), vec2(203.0, 62.0), vec2(39.0, 62.0), vec2(49.0, 62.0), vec2(49.0, 41.0));
+const vec2 SHOP_STAGE[4] = vec2[4](vec2(178.0, 64.0), vec2(281.0, 62.0), vec2(281.0, 127.0), vec2(178.0, 64.0)); // the last one is for the garage
 
 bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int green, int clicked, float s, float t, out vec4 color) {
     color = vec4(0.0);
@@ -632,6 +632,16 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         }
         return true;
     }
+    if (what.r == 51) { // how good something is, in the garage. green: 0 to 10. q 1, 1 is its corner
+        vec2 p = q - 1.0;
+        color = logInset(p, size);
+        float far = float(green) * (opens || clicked <= 1 ? menuOut((s - 0.08 - 0.06 * float(i)) / 0.45) : 1.0);
+        for (int k = 0; k < 10; k++) {
+            vec2 o = floor(p - vec2(65.0 + 11.0 * float(k), 3.0));
+            if (menuIn(o, vec2(0.0), vec2(9.0, 6.0))) color.rgb = float(k) + 0.5 < far ? (o.y < 1.0 ? menuHex(0xFFE58C) : o.y > 4.0 ? menuHex(0xC98F14) : menuHex(0xFFC42B)) : menuHex(o.y < 1.0 ? 0x1A1B1C : 0x3A3B3D);
+        }
+        return true;
+    }
     if (what.r != 50) return true;
     // ----- Something that turns. green: 1 a weapon in the list, 2 on the stage, 3 a small one alone, 0 the light one behind it. The rest is said there -----
     int mode = green & 3;
@@ -652,12 +662,12 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         if (!menuIn(p, vec2(0.0), size)) { color = vec4(mark, m); return true; }
         color = menuButton(p, size, menuHex(0x48494A), menuHex(0x6D6D6E), menuHex(0x313233), 0.0);
         if (m > 0.5) color = menuButton(p, size, menuHex(0xD0D1D4), menuHex(0xECEDEE), menuHex(0x58585A), 0.0);
-        vec2 w = floor(p - 3.0), in1 = vec2(size.x - 6.0, size.y - (wide.b == 0 ? 17.0 : wide.b == 3 ? 25.0 : 19.0));
+        vec2 w = floor(p - 3.0), in1 = vec2(size.x - 6.0, size.y - (wide.b == 0 || wide.b == 5 ? 17.0 : wide.b == 3 || wide.b == 4 ? 25.0 : 19.0));
         if (menuIn(p - 3.0, vec2(0.0), in1)) {
             vec3 hi = state == 3 ? menuHex(0x2B2C2F) : state == 2 ? menuHex(0x6BBF4B) : state == 1 ? menuHex(0x5E7F96) : menuHex(0x6E7480), lo = state == 3 ? menuHex(0x1D1E20) : state == 2 ? menuHex(0x2F6A22) : state == 1 ? menuHex(0x2E4454) : menuHex(0x383C45);
             color.rgb = mix(hi, lo, floor(w.y / in1.y * 6.0) / 6.0);
             if (w.y < 1.0 || w.x < 1.0) color.rgb *= 0.6;
-            float zoom = min((in1.x * 0.5 - 1.0) / reach.x, (in1.y * 0.5 - 1.0) / (reach.y + reach.x * 0.22)) * (wide.b == 0 || wide.b == 3 ? 1.0 : wide.b == 1 ? 1.12 : 0.92) * max(come, 0.0);
+            float zoom = min((in1.x * 0.5 - 1.0) / reach.x, (in1.y * 0.5 - 1.0) / (reach.y + reach.x * 0.22)) * (wide.b == 1 ? 1.12 : wide.b == 2 ? 0.92 : 1.0) * max(come, 0.0);
             // The one that is chosen turns all the way round, the others only a bit from side to side.
             float turn = m > 0.5 ? 0.9 + 1.5707963 + t * 1.2566371 : 0.9 + 1.5707963 + 0.35 * sin(t * 0.6283185 * 2.0 + float(i) * 0.7);
             vec2 a = (p - 3.0 - in1 * vec2(0.5, 0.5)) * vec2(1.0, -1.0) / max(zoom, 0.01);
@@ -683,7 +693,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         unit = size.x + 2.0;
         vec2 p = at1 * unit - 1.0;
         if (!menuIn(p, vec2(1.0), size - 2.0) || (old && s > 0.28)) return true;
-        vec2 mid = shape == 0 ? vec2(100.0, 34.0) : shape == 1 ? vec2(200.0, 30.0) : vec2(180.0, 68.0), room = shape == 0 ? vec2(62.0, 21.0) : shape == 1 ? vec2(66.0, 24.0) : vec2(92.0, 40.0);
+        vec2 mid = shape == 0 ? vec2(100.0, 34.0) : shape == 1 ? vec2(200.0, 30.0) : shape == 2 ? vec2(180.0, 68.0) : vec2(122.0, 31.0), room = shape == 3 ? vec2(52.0, 27.0) : shape == 0 ? vec2(62.0, 21.0) : shape == 1 ? vec2(66.0, 24.0) : vec2(92.0, 40.0);
         float zoom = min(room.x / reach.x, room.y / (reach.y + reach.x * 0.10)), late = s - (opens || clicked == 0 ? 0.15 : 0.04), lift = 5.0 + 2.0 * sin(t * 1.5707963), more = 0.0;
         bool comes = opens || clicked <= 1 || clicked == 9;
         float drop1 = clicked == 0 || clicked == 1 || clicked == 9 || opens ? clamp(late / 0.30, 0.0, 1.0) : 1.0, way = (green & 64) != 0 ? -1.0 : 1.0;
@@ -693,20 +703,21 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         float turn = t * 0.6283185, pit = shape == 1 ? 0.20 : 0.27;
         turn += 0.35 * sin(2.0 * turn) + 0.4 + more;
         vec2 a = (p - mid) * vec2(1.0, -1.0) / zoom;
-        vec4 thing = shopThing(a, px * unit / zoom, shopPose(turn, lift), pit, -reach.y - 5.0, max(reach.x * 1.02, 58.0), shopTint(shape == 0 ? what.b : 5), true);
+        vec4 thing = shopThing(a, px * unit / zoom, shopPose(turn, lift), pit, -reach.y - 5.0, max(reach.x * 1.02, 58.0), shopTint(shape == 0 || shape == 3 ? what.b : 5), true);
         if (locked) thing.rgb = mix(vec3(dot(thing.rgb, vec3(0.3, 0.6, 0.1))), thing.rgb, 0.25) * 0.55;
         color = thing;
         vec3 bit;
         if (clicked == 2 && !old && s < 0.9 && shopSpark(p, mid, s, bit)) color = vec4(bit, 1.0);
         return true;
     }
-    // A small one alone, for the tabs, the quests and the store. green: 4 it is chosen, 8 it is far, 16 it turns all the way round
+    // A small one alone, for the tabs, the quests and the store. green: 4 it is chosen, 8 it is far, 16 it turns all the way round, 64 nothing is there, so only its shadow
     vec2 a = (at1 - 0.5) * vec2(2.0, -2.0);
     float zoom = min(0.94 / reach.x, 0.84 / (reach.y + reach.x * 0.22)), turn = 0.9 + ((green & 32) != 0 ? 0.0 : 1.5707963) + ((green & 16) != 0 ? t * 1.2566371 : 0.35 * sin(t * 1.2566371 + reach.x));
     if ((green & 4) != 0 && clicked == 0) turn += (1.0 - menuOut(s / 0.6)) * -6.2831853;
     if (opens || (clicked == 9 && (green & 8) == 0)) zoom *= max(menuBack((s - 0.1) / 0.35), 0.01);
     if (any(greaterThan(abs(a), vec2(1.0)))) return true;
     color = shopThing(a / zoom, px * 2.0 / zoom, shopPose(turn, 0.0), 0.38, 0.0, 0.0, vec3(0.25), false);
+    if ((green & 64) != 0) color.rgb = vec3(dot(color.rgb, vec3(0.3, 0.6, 0.1))) * 0.35;
     return true;
 }
 // ----- end of SHOP -----

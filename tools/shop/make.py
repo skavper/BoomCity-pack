@@ -1,13 +1,13 @@
 """Makes the menu with the weapons, the quests and the store: pictures and fonts in the pack, and shop.json for BoomVoxels.   usage: python3 make.py ../boomcity
 The shader part is shop.glsl here. After a change there run tools/citymenu/make.py, which puts it in text.fsh. The things that turn come from gear.py."""
-import json,os,shutil,sys
+import json,os,re,shutil,sys
 from PIL import Image,ImageDraw
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; sys.path.insert(0,f'{HERE}/../citymenu')
 from letters import PIXEL,TINY
 import make
 from make import DROP,mark,new,tiny
 A=f'{ROOT}/pack/assets/boomlobby'; FONT,TEX=f'{A}/font/shop',f'{A}/textures/font/shop'; REPO=sys.argv[1] if len(sys.argv)>1 else f'{ROOT}/../boomcity'
-make.KINDS.update(shop=40,shoptab=41,box=42,city=43,stat=44,button=45,part=46,quest=47,item=48,start=49,gear=50)
+make.KINDS.update(shop=40,shoptab=41,box=42,city=43,stat=44,button=45,part=46,quest=47,item=48,start=49,gear=50,gauge=51)
 W,H=400,179
 # How much bigger than 1, and how big a window has to be for it, in interface pixels. The first one is for windows that are nearly square. It is
 # 300 wide, because the game takes no clicks closer to the edge of the window than 10. SHOP_SIZES in text.vsh has the
@@ -16,8 +16,18 @@ SIZES={'t':(.75,320,240,0),'s':(1,420,240,0),'b':(1.15,480,264,0),'m':(1.5,620,3
 LETTER={'t':.75,'s':1,'b':1,'m':1.5,'l':2,'h':2}         # how big the letters are. Whole numbers are the sharpest
 # The weapons in the order of the shop: Arm.java. A new one goes in here, in gear.py and in tools/menus.
 GUNS=('starter','grenade','rocket','drum','mortar','quad','missile','guided','cluster','inferno','drill','swarm','titan','rail'); BOMBS=('dynamite','big_bomb'); GADGETS=('c4','quake','cryo','storm','ball','tornado','airstrike','laser','blackhole','meteor'); HAMMERS=('basic_hammer','hammer','wrecker','mega_hammer')
-CARDS=((39,41),(100,62),(203,62),(39,62))               # the shapes in SHOP_CARD
+CARDS=((39,41),(100,62),(203,62),(39,62),(49,62),(49,41))               # the shapes in SHOP_CARD
 TABS=(('Guns','rocket',23),('Bombs','big_bomb',26),('Gadgets','ball',22),('Hammers','hammer',17),('Quests','plan',19),('Store','crate',25))     # word, picture, where the word starts
+# The garage of BoomVehicles: word, slot in Gear.java, where the word starts. What is in it comes from Gear.java, and what has no picture in gear/ yet is a closed crate.
+GARAGE=(('Vehicles','BODY',26),('Main gun','MAIN',26),('Sides','SIDE',24),('Front','FRONT',24))
+def garage():
+    s=open(f'{REPO}/vehicles/src/main/java/dev/kacper/vehicles/Gear.java').read()
+    out={'BODY':re.findall(r'new Body\("(\w+)"',s),'MAIN':[],'SIDE':[],'FRONT':[]}
+    for n,slot in re.findall(r'new Module\("(\w+)".*?Slot\.(\w+)',s): out[slot].append(n)
+    return out
+def shelf(n):
+    """Which cards fit for so many things: shape, how many in a row, how far apart."""
+    return (1,2,103,65) if n<=4 else(4,4,51,65) if n<=8 else(5,4,51,43) if n<=12 else(0,5,41,43)
 # The first page, for everybody once: the button for each size is in another place, and the one that was clicked tells the size. For each size: from where to where it is high,
 # and how big. The text is 768 wide, and in smaller windows it starts 10 from the left edge, so the button is somewhere between two places: start() says which.
 START={'s':(9,36,1),'b':(36,63,1),'h':(63,99,1.25),'m':(99,135,1.25),'l':(135,171,1.25),'t':(135,171,.8)}
@@ -109,12 +119,24 @@ def main():
     for n,(x,y,shape,place,kind) in where.items():
         w,h=CARDS[shape]; pictures[f'gear_{n}']=gear('rocket' if n=='missile' else n,place,shape,kind); cards[n]=[x,y,w,h,kind]
         add(f'card_{n}',None,x-2,y-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}')
+    # the garage
+    im=new(); w=tiny(im,'Garage'); add('garage',sized(mark(im,'shop',unit=424,b=w),W,H),-12,-12,424,0)
+    gtabs=[]; gcards={}; x=8; more=386-sum(round(at+3.7+tiny(new(),n)*4/3)+2 for n,_,at in GARAGE)      # so that the tabs fill the whole row
+    for i,((n,slot,at),ids) in enumerate(zip(GARAGE,garage().values())):
+        im=new(); w=tiny(im,n); wide=round(at+3.7+w*4/3)+more//4+(i<more%4); add(f'gtab_{i}',sized(mark(im,'shoptab',i,unit=122,b=w),wide,22),x-1,17,122,1); assert wide<=120,n; gtabs.append((x,wide))
+        shape,row,dx,dy=shelf(len(ids)); w,h=CARDS[shape]; assert len(ids)<=15,slot
+        for k,n in enumerate(ids):
+            cx,cy=8+dx*(k%row),47+dy*(k//row); pictures[f'gear_{n}']=gear(n if os.path.exists(f'{HERE}/gear/{n}.png') else 'crate',k,shape,i); gcards[n]=[cx,cy,w,h,i]
+            add(f'card_{n}',None,cx-2,cy-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}'); add(f'gicon_{n}',None,x+2,18,24,2,f'gear_{n}')
+        x+=wide+2
+    assert x-2<=392,x
+    for i in range(3): add(f'gauge_{i}',sized(mark(new(),'gauge',i,unit=180),178,12),213,113+13*i,180,2)
     for n in('plan','crate','coin','jet'): pictures[f'gear_{n}']=gear(n,0,0,5)
     for i,(_,g,_) in enumerate(TABS): add(f'icon_{i}',None,tabs[i][0],18,24,2,f'gear_{g}')
     add('city',sized(mark(new(),'city',unit=180),178,64),213,46,180,1)
     for i in range(3): add(f'stat_{i}',sized(mark(new(),'stat',i,unit=180),178,12),213,113+13*i,180,2)
     def button(name,x,y,w,h): add(name,sized(mark(new(),'button',unit=w+2),w,h),x-1,y-1,w+2,4,f'button_{w}_{h}')
-    button('buy',214,154,178,20)
+    button('buy',214,154,178,20); button('hire',214,154,108,20); button('drive',324,154,68,20)
     # the quests and the store: parts on the left, and what is in them
     for i,y in enumerate((47,86,125)):
         for c in(4,5): add(f'part_{c}_{i}',sized(mark(new(),'part',c,unit=102),100,36),7,y-1,102,2,f'part_{c}')
@@ -157,6 +179,6 @@ def main():
             big=round(CELL*z); p=[]
             for o in ROWS: p.append({'type':'bitmap','file':f'boomlobby:font/shop/{name}.png','height':big,'ascent':7-o,'chars':[''.join(chr(0xE000+(o-ROWS[0])*128+r*16+c) if r*16+c<len(keys) else '\0' for c in range(16)) for r in range(rows)]})
             json.dump({'providers':[{'type':'space','advances':back},*p]},open(f'{FONT}/{name}_{round(z*20)}.json','w'),separators=(',',':'))
-    json.dump({'cards':cards,'tabs':tabs,'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
+    json.dump({'cards':cards,'tabs':tabs,'garage':{'cards':gcards,'tabs':gtabs},'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
     check(); print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 if __name__=='__main__': main()
