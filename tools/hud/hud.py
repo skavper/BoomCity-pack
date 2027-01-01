@@ -13,7 +13,7 @@ Fonts   hud/r1 to r5        the lines at the top: boxes, icons and Minecraft's o
         hud/c2 c3 c4        the money in it
         hud/d2 d3 d4        the ID in it, in tiny letters
         hud/head            the pixels of the heads
-        hud/level           the level bar at the bottom. hud/level_high is for the lobby and shows nothing: the level is in the hotbar there (tools/lobbybar)
+        hud/level           the level bar at the bottom. hud/level_high is for the lobby: there it stands on our hotbar (tools/lobbybar)
         hud/goal            the arrow over the building that the objective is, in the world
         hud/sign            icons and letters for text in the world
 Everything of the party list is LEFT too low, and the boxes for operators RIGHT. text.vsh (BoomCity, weapons/tools) brings them to
@@ -62,6 +62,7 @@ LEVEL, FILL = -70000, -80000
 PANEL, BAR, SHINE = (190, 22), (182, 5), 28
 SHINE_LOW, FLASH_LOW = -2000, -4000      # these two are the same place, but text.vsh has to know them
 BAR_AT = 29                      # the top of the bar is this far over the bottom, exactly like Minecraft's XP bar
+HIGHER = 18                      # so much higher it is in the lobby, over the five boxes
 GOLDS = ["FFF0A8", "FFD95A", "FFC52E", "F0A51C", "C9790F"]
 # The building box. Tiny letters, 5 high: for the rarity tags and the ID.
 TINY = {
@@ -305,10 +306,10 @@ def main():
     up = lambda over: FIRST + 7 + over
     font("level", [pic("level", "\ue000", PANEL[1], up(BAR_AT + 13) + LEVEL), pic("level_flash", "\ue001", BAR[1], up(BAR_AT) + FILL + FLASH_LOW),
                    pic("level_fill", "\ue002", BAR[1], up(BAR_AT) + FILL), pic("level_shine", "\ue003", BAR[1], up(BAR_AT) + FILL + SHINE_LOW), ascii_at(up(BAR_AT + 10) + LEVEL)])
-    # BoomVoxels still sends the level in the lobby. Everything in this font is as wide as above, but there is nothing to see.
-    wide = json.loads((ROOT / "tools/boomcity_ui/art/minecraft_widths.json").read_text())
-    font("level_high", [{"type": "space", "advances": {"\ue000": PANEL[0] + 1, "\ue001": BAR[0] + 1, "\ue002": BAR[0] + 1, "\ue003": SHINE + 1,
-                                                       **{chr(c): letter(wide, c) for c in range(33, 127)}}}])
+    # In the lobby it stands on the five boxes of tools/lobbybar. text.vsh knows it by the 500 pixels that it is lower.
+    high = lambda over: up(over + HIGHER) - 500
+    font("level_high", [pic("level", "\ue000", PANEL[1], high(BAR_AT + 13) + LEVEL), pic("level_flash", "\ue001", BAR[1], high(BAR_AT) + FILL + FLASH_LOW),
+                        pic("level_fill", "\ue002", BAR[1], high(BAR_AT) + FILL), pic("level_shine", "\ue003", BAR[1], high(BAR_AT) + FILL + SHINE_LOW), ascii_at(high(BAR_AT + 10) + LEVEL)])
 
     for i, n in enumerate(ICONS):
         table.append(f"icon {n} {icon(ICONS[n], 12).getbbox()[2]}")

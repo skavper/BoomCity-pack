@@ -232,10 +232,14 @@ bool menuDraw(out vec4 color) {
         color = vec4(c, come);
         return true;
     }
-    if (what.r == 3) { // the words in the box: the prize on the right, houses and blocks
+    if (what.r == 3) { // the words in the box: the prize on the right, and big under it the crowns, houses and blocks
         float m = opens || clicked < 5 ? menuOut((s - (opens ? 0.3 : 0.14)) / 0.3) : 1.0;
         ink = menuText(q, vec2(98.0 - float(wide.b) * menuSnap(1.0), 4.0), 1.0, ivec2(0), ivec2(wide.b, 8));
-        vec3 c = vec3(1.0, 0.88, 0.34);
+        vec3 c = vec3(1.0);
+        if (ink == 0) {
+            ink = menuText(q, vec2(98.0 - float(what.b) * menuSnap(1.5), 19.0), 1.5, ivec2(0, 24), ivec2(what.b, 8));
+            c = vec3(1.0, 0.82, 0.24);
+        }
         if (ink == 0) {
             bool upper = q.y < 25.0;
             ink = menuText(q, vec2(0.0, upper ? 15.0 : 26.0), 1.0, ivec2(0, upper ? 8 : 16), ivec2(98, 8));

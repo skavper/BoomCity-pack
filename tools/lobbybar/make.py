@@ -1,380 +1,191 @@
-"""The hotbar of the lobby: the control box of a bomb, with the big green button for Play in the middle, a lit screen for each of the other
-things, and the level and the XP as numbers and lamps at the top. Also the small pictures of the five things in the bag.
+"""The hotbar of the lobby: five round dark boxes like the rest of our screen, with Play in the middle. The chosen one is light, like the chosen tab in the menu.
+Also the small pictures of the five things in the bag.
 python3 tools/lobbybar/make.py [look.png]      (needs Pillow and numpy), then python3 tools/build.py
 
-The symbols are drawn here, large, and then made small: a pixel gets the colour that most of its place has, so nothing gets blurry. In the
-hand there is nothing, for everybody: the lit place in the box shows what is chosen.
+The clipboard, the launcher, the cup and the two builders are models, like in the menu. In the hand there is nothing, for everybody: the light box shows what is chosen.
+The level stands over the boxes. That is the level bar of BoomVoxels (tools/hud/hud.py, level_high).
 
-It writes {items,models/item,textures/item}/lobby/ and font/hud/lobby.json in pack/assets/boomcity. Lounge.java of BoomLobby puts the box
-together, with the numbers under BOX. Change both together. The box is text in the action bar. The pictures of it are only in the folders for
-the games where our shader hides the normal hotbar. Other games get empty pictures, and keep their own hotbar.
-
-The box is one dark picture in two halves, because a letter can not be wider than 256 pixels. What is lit comes over it as pictures of its own."""
-import json, math, shutil, sys
+It writes {items,models/item,textures/item}/lobby/ and font/hud/lobby.json in pack/assets/boomcity. Lounge.java of BoomLobby puts the boxes next to each other, with the
+numbers under BOX. Change both together. They are text in the action bar. The pictures are only in the folders for the games where our shader hides the normal hotbar.
+Other games get empty pictures, and keep their own hotbar."""
+import json, shutil, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw
 
-HERE = Path(__file__).resolve().parent
-PACK = HERE.parents[1] / "pack"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dash"))
+import art
+from art import SHARP, Pen, rgb
+
+PACK = art.ROOT / "pack"
 A = PACK / "assets/boomcity"
 
 # ---- BOX: in pixels of the interface. The same numbers are in Lounge.java ----
-SHARP = 2                       # real pixels in one of those. All numbers under it are even then, so a picture never starts on half a pixel
-WIDE, HIGH = 252, 66            # the whole box. What is solid has to stay under the line over it
-SCREEN, SCREEN_HIGH = 39, 38    # one screen
-SCREENS = [15, 55, 158, 198]    # where the screens of quests, shop, stats and players start
-SCREEN_TOP = 25
-GLOW = 6                        # so far the light of a chosen screen goes around it
-PLAY, PLAY_HIGH = 64, 64        # the picture of the chosen button, in the middle
-DIGIT, DIGITS = 8, 47           # from one number of the level to the next, and where the first of the three is
-LAMP, LAMPS, FIRST_LAMP = 6, 12, 161
-TOP_ROW = 11                    # how far the numbers and the lamps are under the top of the box
+WIDE, HIGH = 190, 36            # all of it is as wide as the level bar over it
+TILE, PLAY, GAP = 35, 42, 2     # one box, the one of Play, and the room between them
+BOTTOM = 2                      # so far over the bottom of the screen
+ICON = 31, 23                   # the picture in a box, at most
 LINE = 72                       # the game writes the action bar this far over the bottom
 THINGS = ["quests", "shop", "play", "stats", "players", "players_off"]
-COLOURS = {"play": "#5dff7a", "shop": "#ffae3d", "quests": "#5cc8ff", "stats": "#ffe14d", "players": "#d08bff"}
+WORDS = {"quests": "QUESTS", "shop": "SHOP", "play": "PLAY", "stats": "STATS", "players": "HIDE", "players_off": "SHOW"}
+COLOURS = {"quests": "3FA9F5", "shop": "FF9D2E", "stats": "FFC21F", "players": "B47CF0", "players_off": "B47CF0"}
 
 
-def rgb(h):
-    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+# ---- models that are only here, made of cells like in tools/shop/gear.py ----
+
+def cup():
+    """A golden cup on a dark foot."""
+    g = np.zeros((72, 84, 48, 4))
+    x, y, z = np.meshgrid(np.arange(72) + .5 - 36, np.arange(84) + .5, np.arange(48) + .5 - 24, indexing="ij")
+    r = np.hypot(x, z)
+
+    def put(m, c):
+        g[m] = rgb(c)
+    put((np.abs(x) < 17) & (np.abs(z) < 17) & (y < 12), "3A3F4A")
+    put((np.abs(x) < 9) & (z < -16) & (z > -19) & (y > 3) & (y < 9), "FFD24A")
+    put((r < 12) & (y >= 12) & (y < 17), "D98A0B")
+    put((r < 5) & (y >= 17) & (y < 30), "E8A51A")
+    bowl = 9 + 12 * np.clip((y - 30) / 22, 0, 1) ** .6
+    put((r < bowl) & (y >= 30) & (y < 80), "FFC52E")
+    put((r < 22.5) & (y >= 74) & (y < 80), "FFE066")
+    put((r < 17) & (y >= 70), "9C5A08")
+    g[(r < 17) & (y >= 73)] = 0
+    ring = np.hypot(np.abs(x) - 22, (y - 60) * .9)
+    put((ring < 12) & (ring > 7) & (np.abs(z) < 4) & (np.abs(x) > 19), "E8A51A")
+    for i, row in enumerate(("...##...", "...##...", "########", ".######.", "..####..", ".##..##.", ".#....#.")):      # a star on it
+        for j, c in enumerate(row):
+            if c == "#":
+                put((x > -14 + j * 3.5) & (x <= -10.5 + j * 3.5) & (y < 70 - i * 3.5) & (y >= 66.5 - i * 3.5) & (z < 0) & (r > bowl - 3) & (r < bowl) & (y > 30), "FFF6C8")
+    return g
 
 
-def mix(a, b, t):
-    return tuple(round(p + (q - p) * t) for p, q in zip(a[:3], b[:3])) + (255,)
-
-
-DARK, WHITE, RED, YELLOW = rgb("#16141e"), rgb("#ffffff"), rgb("#ff4a35"), rgb("#ffc628")
-
-
-# ---- drawing ----
-
-def down(im, k):
-    """k x k pixels become one, in the colour that most of them have. At least half of them have to be solid."""
-    a = np.array(im.convert("RGBA")).astype(np.uint32)
-    h, w = a.shape[0] // k, a.shape[1] // k
-    v = (a[..., 0] << 24 | a[..., 1] << 16 | a[..., 2] << 8 | a[..., 3]).reshape(h, k, w, k).transpose(0, 2, 1, 3).reshape(h, w, -1)
-    out = np.zeros((h, w, 4), np.uint8)
-    for y in range(h):
-        for x in range(w):
-            s = v[y, x][(v[y, x] & 255) > 127]
-            if len(s) * 2 >= k * k:
-                u, n = np.unique(s, return_counts=True)
-                c = int(u[n.argmax()])
-                out[y, x] = c >> 24, c >> 16 & 255, c >> 8 & 255, 255
-    return Image.fromarray(out)
-
-
-def outline(im, colour):
-    a = np.array(ImageOps.expand(im, 1))
-    m = a[..., 3] > 0
-    g = m.copy()
-    g[1:] |= m[:-1]; g[:-1] |= m[1:]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]
-    a[g & ~m] = colour
-    return Image.fromarray(a)
-
-
-def glow(im, colour, far, strong, size, at):
-    """Soft light around im, on an empty picture."""
-    m = Image.new("L", size)
-    m.paste(im.getchannel("A"), at)
-    m = m.filter(ImageFilter.GaussianBlur(far)).point(lambda v: min(255, int(v * strong)))
-    out = Image.new("RGBA", size, colour[:3] + (0,))
-    out.putalpha(m)
-    return out
-
-
-def rounded(w, h, r, colour):
-    im = Image.new("RGBA", (w * 8, h * 8))
-    ImageDraw.Draw(im).rounded_rectangle([0, 0, w * 8 - 1, h * 8 - 1], r * 8, fill=colour)
-    return down(im, 8)
-
-
-class Pen:
-    """A field of 32 x 32 to draw a symbol in."""
-    K = 16
-
-    def __init__(self):
-        self.im = Image.new("RGBA", (32 * self.K, 32 * self.K))
-        self.d = ImageDraw.Draw(self.im)
-
-    def shape(self, pts, c):
-        self.d.polygon([(x * self.K, y * self.K) for x, y in pts], fill=c)
-        return self
-
-    def box(self, x, y, w, h, c, r=0):
-        k = self.K
-        self.d.rounded_rectangle([x * k, y * k, (x + w) * k - 1, (y + h) * k - 1], r * k, fill=c)
-        return self
-
-    def dot(self, x, y, r, c):
-        k = self.K
-        self.d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k - 1, (y + r) * k - 1], fill=c)
-        return self
-
-    def line(self, pts, w, c):
-        self.d.line([(x * self.K, y * self.K) for x, y in pts], fill=c, width=int(w * self.K), joint="curve")
-        for x, y in (pts[0], pts[-1]):
-            self.dot(x, y, w / 2, c)
-        return self
-
-    def small(self, pixels):
-        return down(self.im, 32 * self.K // pixels)
-
-
-def symbol(name, a, b, back):
-    """a = the light colour, b = the darker one, back = what is cut out of it."""
-    p = Pen()
-    if name == "play":
-        edge = [(9, 6), (9, 26), (26, 16), (9, 6)]
-        p.line(edge, 5, b).shape(edge, b)
-        q = Pen().line(edge, 5, a).shape(edge, a)
-        half = np.array(q.im)
-        half[16 * p.K:] = 0
-        p.im.alpha_composite(Image.fromarray(half))
-    elif name == "shop":
-        p.line([(2.5, 7), (6.5, 7), (10, 21), (26, 21)], 2.6, b).shape([(7.5, 10.5), (29.5, 10.5), (26.5, 20), (10, 20)], a)
-        for x in (13.2, 17.6, 22):
-            p.box(x, 12.4, 1.6, 5.6, b)
-        p.box(8.6, 14.4, 19, 1.5, b)
-        for x in (12.5, 24):
-            p.dot(x, 26.5, 2.7, a).dot(x, 26.5, 1, b)
-    elif name == "quests":
-        p.box(5, 4, 22, 26, b, 2).box(5, 4, 22, 25, a, 2).box(11, 1.5, 10, 5.4, b, 1.5)
-        for y in (10, 16.5):
-            p.line([(8.6, y + 2), (10.6, y + 4), (14, y - .2)], 2, back).box(16.5, y + .6, 7.5, 2.4, b)
-        p.box(8, 23, 5, 4, b).box(9, 24, 3, 2, a).box(16.5, 24, 7.5, 2.4, b)
-    elif name == "stats":
-        p.box(2, 18, 9, 12, b, 1).box(21, 21.5, 9, 8.5, b, 1).box(11, 13, 10, 17, a, 1)
-        star = [(5.9 if i % 2 == 0 else 2.5, -math.pi / 2 + i * math.pi / 5) for i in range(10)]
-        p.shape([(16 + r * math.cos(t), 6.4 + r * math.sin(t)) for r, t in star], a).box(15, 17, 2, 8, back).box(14, 18, 2, 2, back)
-    else:
-        p.dot(23, 8.4, 4.4, b).box(16.5, 14, 14.5, 12, b, 4).dot(12, 8, 6.6, back).box(1, 13.6, 22, 16, back, 6)
-        p.dot(12, 8, 5.4, a).box(2.2, 14.8, 19.6, 13.5, a, 5)
-        for w, h, c in ((12, 8.4, back), (10, 6.4, a)):                 # an eye: you see the others
-            turn = [i * math.pi / 16 for i in range(32)]
-            p.shape([(20 + w * math.cos(t), 23.4 + h * math.copysign(abs(math.sin(t)) ** 1.25, math.sin(t))) for t in turn], c)
-        p.dot(20, 23.4, 4.3, b).dot(20, 23.4, 2, back).dot(21.5, 21.9, 1, a)
-        if name.endswith("_off"):
-            p.line([(11.5, 30), (28.5, 16.8)], 4.6, back).line([(11.5, 30), (28.5, 16.8)], 2.4, RED)
-    return p
-
-
-def thing(name):
-    return name.removesuffix("_off")
-
-
-# ---- the pictures of the box, in real pixels ----
-
-SEGMENTS = {"a": (2, 0, 7, 1), "b": (8, 2, 9, 6), "c": (8, 9, 9, 13), "d": (2, 14, 7, 15), "e": (0, 9, 1, 13), "f": (0, 2, 1, 6), "g": (2, 7, 7, 8)}
-NUMBERS = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"]
-
-
-def number(lit, colour):
-    im = Image.new("RGBA", (10, 16))
-    for s in lit:
-        ImageDraw.Draw(im).rectangle(SEGMENTS[s], fill=colour)
-    return im
-
-
-def lamp(on):
-    im = Image.new("RGBA", (LAMP * SHARP - 2, 14), YELLOW if on else rgb("#3a3220"))
-    ImageDraw.Draw(im).rectangle([0, 0, im.width, 2], fill=rgb("#ffeaa0") if on else rgb("#4a4230"))
-    return im
-
-
-def screen(name, hot):
-    """One screen. A chosen one has its light around it, GLOW on every side."""
-    w, h, colour = SCREEN * SHARP, SCREEN_HIGH * SHARP, rgb(COLOURS[thing(name)])
-    im = rounded(w, h, 6, DARK)
-    glass = mix(rgb("#0b1210"), colour, .34 if hot else .1)
-    im.alpha_composite(rounded(w - 4, h - 4, 5, colour if hot else rgb("#6d7684")), (2, 2))
-    im.alpha_composite(rounded(w - 10, h - 10, 4, glass), (5, 5))
-    dull = 1 if hot else .82
-    sign = symbol(name, mix(DARK, colour, dull), mix(DARK, colour, .5 * dull), glass).small(64)
-    sign = sign.crop(sign.getbbox())
-    at = ((w - sign.width) // 2, (h - sign.height) // 2)
-    im.alpha_composite(glow(sign, colour, 5, .75 if hot else .35, im.size, at).crop((5, 5, w - 5, h - 5)), (5, 5))
-    im.alpha_composite(sign, at)
-    a = np.array(im)
-    a[5:h - 5:4, 5:w - 5, :3] = a[5:h - 5:4, 5:w - 5, :3] * .88         # the lines of an old screen
-    im = Image.fromarray(a)
-    if not hot:
-        return im
-    g = GLOW * SHARP
-    out = glow(im, colour, 6, .6, (w + 2 * g, h + 2 * g), (g, g))
-    out.alpha_composite(im, (g, g))
-    return out
-
-
-def button(hot):
-    """The round button for Play. The chosen one stands out and has light around it."""
-    w, h, k = PLAY * SHARP, PLAY_HIGH * SHARP, 4
-    cx, cy, up = w // 2, h // 2, 10 if hot else 4
-    im = Image.new("RGBA", (w * k, h * k))
-    d = ImageDraw.Draw(im)
-    green = rgb("#35d452") if hot else rgb("#27a53f")
-
-    def ring(r, c, y=0, rh=None):
-        rh = rh or r
-        d.ellipse([(cx - r) * k, (cy + y - rh) * k, (cx + r) * k - 1, (cy + y + rh) * k - 1], fill=c)
-    ring(58, DARK)
-    ring(56, YELLOW)
-    for i in range(12):
-        d.pieslice([(cx - 56) * k, (cy - 56) * k, (cx + 56) * k, (cy + 56) * k], i * 30 + 7, i * 30 + 22, fill=rgb("#1b1d23"))
-    for r, c in ((48, DARK), (46, rgb("#6a7381")), (43, rgb("#2a2e37"))):
-        ring(r, c)
-    ring(39, mix(green, DARK, .55), 3)
-    ring(39, mix(green, WHITE, .35), 1 - up)
-    ring(36, green, 2 - up)
-    im = down(im, k)
-    if hot:                                                            # the light lies on the ring, not on the button
-        light = Image.new("RGBA", (w, h))
-        ImageDraw.Draw(light).ellipse([cx - 41, cy - up - 39, cx + 41, cy + 43], fill=WHITE)
-        cut = np.array(light)[..., 3] > 0
-        a = np.array(glow(light, rgb("#5dff7a"), 9, .6, (w, h), (0, 0)))
-        a[cut] = 0
-        im.alpha_composite(Image.fromarray(a))
-    sign = symbol("play", WHITE, rgb("#cfd8e6"), DARK).small(64)
-    sign = outline(sign.crop(sign.getbbox()), mix(green, DARK, .7))
-    sign = sign.resize((round(sign.width * .94) // 2 * 2, round(sign.height * .94) // 2 * 2), Image.Resampling.NEAREST) if sign.height > 56 else sign
-    im.alpha_composite(sign, (cx - sign.width // 2 + 4, cy - up - sign.height // 2 + 2))
-    return im
-
-
-def plate():
-    """The whole box with nothing chosen and no lamp on."""
-    w, h, top = WIDE * SHARP, HIGH * SHARP, 12
-    im = Image.new("RGBA", (w, h))
-    tall = h - top - 2
-    for inset, low, r, c in ((0, 0, 12, DARK), (3, 6, 10, rgb("#23272f")), (3, 12, 10, rgb("#4b525e")), (5, 18, 8, rgb("#3b414c"))):
-        im.alpha_composite(rounded(w - 2 * inset, tall - low, r, c), (inset, top + (7 if inset == 5 else inset)))
-    for x0 in (8, w - 24):                                             # yellow and black tape on both ends
-        for y in range(top + 24, h - 26):
-            for x in range(16):
-                im.putpixel((x0 + x, y), YELLOW if (x // 2 + y // 2) % 12 < 6 else rgb("#1b1d23"))
-    d = ImageDraw.Draw(im)
-    for x in (10, w - 20):
-        for y in (top + 9, h - 20):
-            d.ellipse([x, y, x + 9, y + 9], fill=rgb("#8b95a5"), outline=DARK)
-            d.line([x + 2, y + 7, x + 7, y + 2], fill=rgb("#3b414c"), width=2)
-    y = TOP_ROW * SHARP
-    d.rectangle([SCREENS[0] * SHARP, y - 3, (SCREENS[1] + SCREEN) * SHARP - 1, y + 18], fill=DARK)
-    d.rectangle([SCREENS[0] * SHARP + 2, y - 1, (SCREENS[1] + SCREEN) * SHARP - 3, y + 16], fill=rgb("#1d0d0c"))
-    for i, grid in enumerate((("X...", "X...", "X...", "X...", "XXXX"), ("X...X", "X...X", "X...X", ".X.X.", "..X.."))):      # LV
-        for gy, line in enumerate(grid):
-            for gx, c in enumerate(line):
-                if c == "X":
-                    at = SCREENS[0] * SHARP + 34 + i * 12 + gx * 2, y + 3 + gy * 2
-                    d.rectangle([at[0], at[1], at[0] + 1, at[1] + 1], fill=rgb("#ff8a5c"))
-    for i in range(3):
-        im.alpha_composite(number("abcdefg", rgb("#3a1512")), ((DIGITS + i * DIGIT) * SHARP, y))
-    d.rectangle([SCREENS[2] * SHARP, y - 3, (SCREENS[3] + SCREEN) * SHARP - 1, y + 18], fill=DARK)
-    for i in range(LAMPS):
-        im.alpha_composite(lamp(False), ((FIRST_LAMP + i * LAMP) * SHARP + 2, y + 1))
-    for name, x in zip(("quests", "shop", "stats", "players"), SCREENS):
-        im.alpha_composite(screen(name, False), (x * SHARP, SCREEN_TOP * SHARP))
-    im.alpha_composite(button(False), ((WIDE - PLAY) // 2 * SHARP, (HIGH - PLAY_HIGH) * SHARP // 2))
-    return im
+def builders(hidden):
+    """Two builders with their helmets, one behind the other."""
+    b = []
+    for x, y, z, helmet, top, low in ((34, 8, 34, "3FA9F5", "6CC4FF", "2463C9"), (0, 0, 0, "FFC21F", "FFE066", "D98A0B")):
+        skin = "C98F66" if z else "E0AC82"
+        b += [(x + 2, y, z + 6, 36, 14, 20, "FF7A1F" if not z else "4FB848"), (x + 2, y + 5, z + 5, 36, 3, 22, "F2F6FA"), (x + 4, y + 14, z, 32, 24, 32, skin),
+              (x + 2, y + 36, z - 2, 36, 12, 36, helmet), (x + 6, y + 48, z + 2, 28, 4, 28, top), (x + 16, y + 42, z - 3, 8, 12, 38, low), (x + 1, y + 35, z - 7, 38, 3, 10, low)]
+        for e in (9, 24):
+            b += [(x + e, y + 24, z - 1, 7, 6, 1, "FFFFFF"), (x + e + 2, y + 24, z - 2, 3, 6, 1, "2A2622")]
+        b.append((x + 13, y + 17, z - 1, 14, 3, 1, "8A4A3A"))
+    c = art.gear.paint((76, 64, 76), *[(x, y, z + 8, w, h, d, c) for x, y, z, w, h, d, c in b])
+    if hidden:
+        m = c[..., 3] > 0
+        grey = c[..., :3] @ np.array((.3, .59, .11))
+        c[m, :3] = (grey[m] * .55 + 20)[:, None]
+    return c
 
 
 def pictures():
-    """Every picture, and how far its top is under the top of the box. The order is the order of the letters, from U+E000."""
-    whole, half = plate(), WIDE // 2 * SHARP
-    row = TOP_ROW
-    out = {"left": (whole.crop((0, 0, half, whole.height)), 0), "right": (whole.crop((half, 0, whole.width, whole.height)), 0)}
-    for t in THINGS:
-        out["on_" + t] = (button(True), (HIGH - PLAY_HIGH) // 2) if t == "play" else (screen(t, True), SCREEN_TOP - GLOW)
-    out["players_off"] = screen("players_off", False), SCREEN_TOP
-    strip = Image.new("RGBA", (LAMP * SHARP, 16))
-    strip.alpha_composite(lamp(True), (2, 1))
-    out["lamp"] = strip, row
-    for i, n in enumerate(NUMBERS):
-        im = Image.new("RGBA", (DIGIT * SHARP, 16))
-        im.alpha_composite(number(n, RED))
-        out[f"number_{i}"] = im, row
-    for im, _ in out.values():          # the game measures a picture up to its last pixel, so there has to be one
-        if not np.array(im)[:, -1, 3].any():
-            im.putpixel((im.width - 1, 0), (0, 0, 0, 1))
+    """What is in the boxes, without the words."""
+    out = {"quests": art.blocks(art.gear.plan(), 44, 46, (14, 152)), "shop": art.model(art.gear.THINGS["rocket"], 62, 46, (24, 212, 0), 1.25),
+           "stats": art.blocks(cup(), 50, 46, (16, 155)), "players": art.blocks(builders(False), 56, 46, (14, 155)), "players_off": art.blocks(builders(True), 56, 46, (14, 155))}
+    p = Pen()
+    p.line([(8, 5), (8, 27)], 4, "CFD8E6").line([(8, 5), (26, 16)], 4, "FFFFFF").line([(8, 27), (26, 16)], 4, "CFD8E6").shape([(8, 5), (26, 16), (8, 27)], "CFD8E6").shape([(8, 5), (26, 16), (8, 16)], "FFFFFF")
+    out["play"] = p.small()
+    no = Pen()                          # hidden: a red line through them
+    no.line([(5, 27), (27, 5)], 5.4, "2A1010").line([(5, 27), (27, 5)], 3.2, "FF5B4E")
+    s = no.small()
+    im = out["players_off"]
+    im.alpha_composite(s, ((im.width - s.width) // 2, (im.height - s.height) // 2))
     return out
 
 
-# ---- the files ----
+def card(name, pic, on):
+    """One box with its picture and its word."""
+    w, play = PLAY if name == "play" else TILE, name == "play"
+    k = SHARP
+    if play:
+        edge, face, low = (rgb("FFFFFF"), rgb("54B73A"), rgb("3A8526")) if on else (rgb("5FB848"), rgb("3A8526"), rgb("285E1A"))
+        im = art.rounded(w, HIGH, (16, 30, 12, 255))
+        im.alpha_composite(art.rounded(w - 2, HIGH - 2, edge), (k, k))
+        im.alpha_composite(art.rounded(w - 4, HIGH - 4, low), (2 * k, 2 * k))
+        im.alpha_composite(art.rounded(w - 4, HIGH - 7, face), (2 * k, 2 * k))
+        colour = rgb("FFFFFF")
+    elif on:
+        im = art.rounded(w, HIGH, (22, 24, 29, 255))
+        im.alpha_composite(art.rounded(w - 2, HIGH - 2, rgb("FFFFFF")), (k, k))
+        im.alpha_composite(art.rounded(w - 4, HIGH - 4, rgb("D5D9E0")), (2 * k, 2 * k))
+        ImageDraw.Draw(im).rectangle([2 * k, (HIGH - 4) * k, (w - 2) * k - 1, (HIGH - 2) * k - 1], fill=rgb(COLOURS[name]))
+        colour = rgb("22252B")
+    else:
+        im = art.rounded(w, HIGH, (0, 0, 0, art.hud.BLACK))
+        colour = rgb("D9E6F2")
+    # A little shadow makes it stand out of the box, like the things in the menu.
+    at = ((w * k - pic.width) // 2, 3 * k + (ICON[1] * k - pic.height) // 2)
+    shade = Image.new("RGBA", pic.size, (0, 0, 0, 0))
+    shade.putalpha(pic.getchannel("A").point(lambda v: 70 if v else 0))
+    im.alpha_composite(shade, (at[0] + 2, at[1] + 2))
+    im.alpha_composite(pic, at)
+    word = art.tiny(WORDS[name], colour)
+    x = (w * k - word.width) // 2 // k * k
+    if play:
+        dark = art.tiny(WORDS[name], rgb("1D4512"))
+        im.alpha_composite(dark, (x, 27 * k + k))
+    im.alpha_composite(word, (x, 27 * k if on or play else 29 * k))
+    return im
 
-def models():
+
+def models(pics):
     """The pictures in the bag."""
     for k in ("items", "models/item", "textures/item"):
         shutil.rmtree(A / k / "lobby", ignore_errors=True)
         (A / k / "lobby").mkdir(parents=True)
     for name in THINGS:
-        colour = rgb(COLOURS[thing(name)])
-        pic = outline(symbol(name, mix(colour, WHITE, .25), mix(colour, DARK, .35), DARK).small(32), DARK)
-        pic.save(A / f"textures/item/lobby/{name}.png")
+        im = pics[name]
+        side = max(im.size)
+        out = Image.new("RGBA", (side, side))
+        out.alpha_composite(im, ((side - im.width) // 2, (side - im.height) // 2))
+        out.save(A / f"textures/item/lobby/{name}.png")
         (A / f"models/item/lobby/{name}.json").write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"boomcity:item/lobby/{name}"}}) + "\n", newline="\n")
         (A / f"items/lobby/{name}.json").write_text(json.dumps({"model": {"type": "minecraft:select", "property": "minecraft:display_context",
             "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": f"boomcity:item/lobby/{name}"}}], "fallback": {"type": "minecraft:empty"}}}) + "\n", newline="\n")
 
 
-def bar():
-    pics = pictures()
+def bar(cards):
     mcmeta = json.loads((PACK / "pack.mcmeta").read_text())
     for e in mcmeta["overlays"]["entries"]:
         if e["directory"].startswith("boomlobby_"):
             d = PACK / e["directory"] / "assets/boomcity/textures/font/hud/lobby"
             shutil.rmtree(d, ignore_errors=True)
             d.mkdir(parents=True)
-            for n, (im, _) in pics.items():
+            for n, im in cards.items():
                 im.save(d / (n + ".png"))
     d = A / "textures/font/hud/lobby"
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
-    for n, (im, _) in pics.items():     # nobody sees these, but they have the same size
+    for n, im in cards.items():         # nobody sees these, but they have the same size
         no = Image.new("RGBA", im.size)
         no.putpixel((im.width - 1, 0), (0, 0, 0, 1))
         no.save(d / (n + ".png"))
-
-    def up(over):                       # over = how far the top of the picture is over the bottom of the screen
-        return 7 - (LINE - over)
-
     normal = json.loads((A / "font/hud/sign.json").read_text())["providers"]
     providers = [normal[0]]
-    for i, (n, (im, low)) in enumerate(pics.items()):
-        assert im.width <= 256 and im.height <= 256 and im.width % SHARP == im.height % SHARP == 0, n
-        providers.append({"type": "bitmap", "file": f"boomcity:font/hud/lobby/{n}.png", "height": im.height // SHARP, "ascent": up(HIGH - low), "chars": [chr(0xE000 + i)]})
-    letters = dict(normal[-1])
-    letters["ascent"] = letters["height"]           # the name of the chosen thing, as high as the game allows
-    providers.append(letters)
-    # One picture that starts higher than it is high, and the game throws away the whole font: everybody sees empty boxes.
-    assert all(p["ascent"] <= p["height"] for p in providers[1:])
-    solid = min(low + np.argwhere(np.array(im)[..., 3] > 127)[:, 0].min() // SHARP for im, low in pics.values())
-    assert HIGH - solid <= LINE - 8, "the box is so high that it touches the line over it"
+    for i, (n, im) in enumerate(cards.items()):
+        providers.append({"type": "bitmap", "file": f"boomcity:font/hud/lobby/{n}.png", "height": HIGH, "ascent": 7 - (LINE - BOTTOM - HIGH), "chars": [chr(0xE000 + i)]})
     (A / "font/hud/lobby.json").write_text(json.dumps({"providers": providers}, separators=(",", ":")) + "\n", newline="\n")
-    return pics
 
 
-def look(pics, held, off, level, part):
-    """What Lounge.java makes of it."""
+def look(cards, held, off):
     im = Image.new("RGBA", (WIDE * SHARP, HIGH * SHARP))
-    put = lambda n, x: im.alpha_composite(pics[n][0], (x * SHARP, pics[n][1] * SHARP))
-    put("left", 0)
-    put("right", WIDE // 2)
-    for i, c in enumerate(f"{level:02d}".rjust(3)):
-        if c != " ":
-            put("number_" + c, DIGITS + i * DIGIT)
-    for i in range(int(part * LAMPS)):
-        put("lamp", FIRST_LAMP + i * LAMP)
-    if off:
-        put("players_off", SCREENS[3])
-    t = THINGS[held] + ("_off" if off and held == 4 else "")
-    put("on_" + t, (WIDE - PLAY) // 2 if held == 2 else (SCREENS[held - (held > 2)] - GLOW))
+    x = 0
+    for i, n in enumerate(THINGS[:4] + [THINGS[4 + off]]):
+        im.alpha_composite(cards[n + ("_on" if i == held else "")], (x * SHARP, 0))
+        x += (PLAY if n == "play" else TILE) + GAP
     return im
 
 
 if __name__ == "__main__":
-    models()
-    pics = bar()
-    if len(sys.argv) > 1:               # a picture to look at
-        ims = [look(pics, *a) for a in ((2, False, 8, .75), (1, False, 23, .3), (4, False, 100, 1), (4, True, 8, 0), (0, True, 8, .5), (3, False, 9, .99))]
-        im = Image.new("RGBA", (WIDE * SHARP * 2 + 60, (HIGH * SHARP + 20) * 3 + 20), (88, 86, 120, 255))
-        for i, p in enumerate(ims):
-            im.alpha_composite(p, (20 + i % 2 * (p.width + 20), 20 + i // 2 * (p.height + 20)))
-        im.save(sys.argv[1])
+    assert 4 * TILE + PLAY + 4 * GAP == WIDE
+    pics = pictures()
+    models(pics)
+    # The order is the order of the letters, from U+E000: each thing, and after it the same one chosen.
+    cards = {n + end: card(n, pics[n], bool(end)) for n in THINGS for end in ("", "_on")}
+    for n, im in cards.items():         # the game measures a picture up to its last pixel, so there has to be one
+        assert np.array(im)[:, -1, 3].any(), n
+    bar(cards)
+    if len(sys.argv) > 1:
+        im = Image.new("RGBA", (WIDE * SHARP * 2 + 60, 3 * (HIGH * SHARP + 20) + 20), (98, 104, 120, 255))
+        for i, (held, off) in enumerate(((2, False), (0, False), (1, False), (3, False), (4, False), (4, True))):
+            im.alpha_composite(look(cards, held, off), (20 + i % 2 * (WIDE * SHARP + 20), 20 + i // 2 * (HIGH * SHARP + 20)))
+        im.resize((im.width * 2, im.height * 2), 0).save(sys.argv[1])

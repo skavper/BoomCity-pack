@@ -3,6 +3,7 @@
 bool mapDraw(out vec4 color) {
     color = vec4(0.0);
     if (vertexColor.a < 1.5) return false;
+    if (vertexColor.a > 20.0) return cardDraw(color);
     int all = int(floor(vertexColor.r + 0.5)), kind = int(floor(vertexColor.a - 1.5));
     float light = vertexColor.g, pixel = 1.0;
     vec2 at = vec2(0.0);

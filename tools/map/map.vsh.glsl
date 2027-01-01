@@ -27,6 +27,7 @@ float mapLate(float tick, float clock) {
 }
 
 void cityMap(int side, inout vec3 pos, inout vec2 uv, inout vec4 color) {
+    if (side >= 20) { card(side, pos, uv, color); return; }
     vec2 window = 2.0 / abs(vec2(ProjMat[0][0], ProjMat[1][1]));
     // Which corner of the letter this is. Not from gl_VertexIndex, which does not start at a whole letter when other things are drawn with it. Minecraft puts letters
     // 0.01 inside of their pixels in pictures of 256 x 256.
