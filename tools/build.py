@@ -1,7 +1,8 @@
 """Checks the pack and makes the three finished zips with their .sha1 files.   usage: python3 tools/build.py   (needs Pillow and numpy)
 
-BoomCity-voxels.zip has the pieces of broken blocks (assets/boom), BoomCity-menus.zip the pictures of /menu, BoomCity-pack.zip all the
-rest. Players only download the ones that changed, so what is big and rarely changes stands alone. See pack_small.py for the reasons.
+BoomCity-voxels.zip has the pieces of broken blocks (assets/boom), BoomCity-pack.zip all the rest. BoomCity-menus.zip has the plain menus
+(tools/menus), which are only for games that skip our shaders: BoomVoxels sends that one only to the players who need it. Players only
+download the ones that changed, so what is big and rarely changes stands alone. See pack_small.py for the reasons.
 """
 import hashlib, json, os, sys, zipfile
 import pack_small
@@ -35,11 +36,13 @@ def main():
     meta = json.loads(files['pack.mcmeta'])
     voxels['pack.mcmeta'] = json.dumps({'pack': {**meta['pack'], 'description': 'BoomCity voxel pieces'}}).encode()
     write('BoomCity-voxels', pack_small.small(voxels))
-    rest = pack_small.small({f: b for f, b in files.items() if not f.startswith('assets/boom/')})
-    menus = pack_small.only_for(rest, 'assets/boomcity/font/menus/')
-    menus['pack.mcmeta'] = json.dumps({'pack': {**meta['pack'], 'description': 'BoomCity menus'}}, separators=(',', ':')).encode()
-    write('BoomCity-menus', menus)
-    write('BoomCity-pack', {f: b for f, b in rest.items() if f == 'pack.mcmeta' or f not in menus})
+    rest = {f: b for f, b in files.items() if not f.startswith('assets/boom/')}
+    menus, rest = pack_small.plain_menus(rest)
+    menus['pack.mcmeta'] = json.dumps({'pack': {**meta['pack'], 'description': 'BoomCity menus'}}).encode()
+    write('BoomCity-menus', pack_small.small(menus))
+    rest = pack_small.small(rest)
+    write('BoomCity-pack', rest)
+    print('Fonts that everybody loads:', round(pack_small.font_pixels(rest) / 1e6), 'million pixels. More is slower: see rule 5 in pack_small.py')
 
 
 if __name__ == '__main__': main()

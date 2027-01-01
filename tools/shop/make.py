@@ -67,6 +67,8 @@ $ .#### #.#.. .###. ..#.# ####.
 £ .##. .#.. ###. .#.. ####
 ' # # . . .'''
 EXTRA=dict((l[0],l[2:].split()) for l in EXTRA.split('\n')); PIXEL={**PIXEL,**EXTRA}; TINY={**TINY,**{l[0]:l[2:].split() for l in EXTRA_TINY.split('\n')}}
+# What lies together in the picture of an item of the store, and on which places: SHOWN in ShopPage.java. Alone it is always on place 0.
+PILES={'rocket':(2,3),'missile':(),'quad':(1,3),'hammer':(1,4),'dynamite':(1,4),'big_bomb':(2,5)}
 CELL,ROWS=60,range(-27,14)                              # letters have a lot of room below them, so a text can be drawn from a line further down, and lies on top. ROWS: how far from it
 hx=lambda s,a=255:(*(int(s[i:i+2],16) for i in(0,2,4)),a)
 def sized(im,w,h): im.putpixel((252,255),(w%256,w//256,h,255)); return im
@@ -150,7 +152,9 @@ def main():
         for c in range(3): add(f'item_{c}_{i}',sized(mark(new(),'item',i,unit=94,b=c),92,62),x-1,y-1,94,2,f'item_{c}')
         button(f'get_{i}',x+4,y+43,84,15)
         for g in('rocket','missile','quad','hammer','dynamite','big_bomb'):
-            for j,(dx,dy,u) in enumerate(((46,26,36),(33,22,26),(60,31,26),(46,20,24),(28,32,24),(64,32,24))): add(f'pic_{g}_{i}_{j}',None,x+dx-u/2,y+dy-u/2,u,3,f'gear_{g}')
+            for j,(dx,dy,u) in enumerate(((46,26,36),(33,22,26),(60,31,26),(46,20,24),(28,32,24),(64,32,24))):
+                if j and j not in PILES[g]: todo.append(None)      # its number stays free, so an older plugin still works with this pack
+                else: add(f'pic_{g}_{i}_{j}',None,x+dx-u/2,y+dy-u/2,u,3,f'gear_{g}')
     add('city_wide',sized(mark(new(),'city',unit=283),281,62),110,111,283,1); add('jet_wide',None,110,111,283,3,'gear_jet'); button('get_wide',118,152,86,17)
     add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
     pieces.add(add,REPO,new,PIXEL,mark,sized,button,flat,words,hx)
@@ -159,13 +163,17 @@ def main():
     pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
     im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))],1); pictures['start_none']=words(im,'Open',51,7,hx('ffffff'),1,2)
     pieces.dark(FONT,TEX,new,mark)
-    for n in {'start','start_none',*(t[1] for t in todo)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
+    for n in {'start','start_none',*(t[1] for t in todo if t)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
     sizes={}
     for size,(k,*_,old) in SIZES.items():
-        out=[]; info={}; code=0xE000; lines=int(((DROP(k)+184*k+.01)-8)//9)
-        for n,f,x,y,u,line in todo:
-            im=pictures[f]; high=round(u*k); top=round(y*k)+DROP(k)-4; info[n]=[code,round(x*k),line,int(.5+high*im.width/im.height)+1]
-            out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':7-(top-9*line),'chars':[chr(code)]}); code+=1
+        # The game reads a picture again for every letter that has it. So two that look the same at the same height are one letter. The others keep their numbers.
+        out=[]; info={}; same={}; code=0xE000; lines=int(((DROP(k)+184*k+.01)-8)//9)
+        for t in todo:
+            if not t: code+=1; continue
+            n,f,x,y,u,line=t
+            im=pictures[f]; high=round(u*k); top=round(y*k)+DROP(k)-4; key=(f,high,7-(top-9*line)); once=key not in same; info[n]=[same.setdefault(key,code),round(x*k),line,int(.5+high*im.width/im.height)+1]
+            if once: out.append({'type':'bitmap','file':f'boomlobby:font/shop/{f}.png','height':high,'ascent':key[2],'chars':[chr(code)]})
+            code+=1
         json.dump({'providers':out},open(f'{FONT}/{size}.json','w'),separators=(',',':'))
         sizes[size]={'k':k,'drop':DROP(k),'lines':lines,'old':old,'letter':LETTER[size],'pieces':info}
     out=[]; info={}
