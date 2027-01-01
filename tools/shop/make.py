@@ -153,7 +153,7 @@ def main():
             for j,(dx,dy,u) in enumerate(((46,26,36),(33,22,26),(60,31,26),(46,20,24),(28,32,24),(64,32,24))): add(f'pic_{g}_{i}_{j}',None,x+dx-u/2,y+dy-u/2,u,3,f'gear_{g}')
     add('city_wide',sized(mark(new(),'city',unit=283),281,62),110,111,283,1); add('jet_wide',None,110,111,283,3,'gear_jet'); button('get_wide',118,152,86,17)
     add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
-    pieces.add(add,REPO,new,TINY,mark,sized,button,flat,words,hx)
+    pieces.add(add,REPO,new,PIXEL,mark,sized,button,flat,words,hx)
     im=flat(46,24,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,24,1); add('sfit',im,40,32,24,3,'fit'); add('news',flat(14,24,news),5,2,24,1)      # both have as much air below them, because of check()
     im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); im.putalpha(im.getchannel('A').point(lambda v:v and 20))      # so faint that a game without our shaders leaves the words out (it skips everything below a tenth)
     pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
@@ -181,6 +181,6 @@ def main():
             big=round(CELL*z); p=[]
             for o in ROWS: p.append({'type':'bitmap','file':f'boomlobby:font/shop/{name}.png','height':big,'ascent':7-o,'chars':[''.join(chr(0xE000+(o-ROWS[0])*128+r*16+c) if r*16+c<len(keys) else '\0' for c in range(16)) for r in range(rows)]})
             json.dump({'providers':[{'type':'space','advances':back},*p]},open(f'{FONT}/{name}_{round(z*20)}.json','w'),separators=(',',':'))
-    json.dump({'cards':cards,'tabs':tabs,'garage':{'cards':gcards,'tabs':gtabs},'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
+    json.dump({'cards':cards,'tabs':tabs,'garage':{'cards':gcards,'tabs':gtabs},'start':{n:[*r,*info[n]] for n,r in start().items()},'first':ROWS[0],'last':ROWS[-1],'cell':CELL,'letters':letters,'smooth':pieces.java(),'sizes':sizes},open(f'{REPO}/voxels/src/main/resources/shop.json','w'),separators=(',',':'))
     check(); print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 if __name__=='__main__': main()
