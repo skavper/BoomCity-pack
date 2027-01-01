@@ -67,7 +67,7 @@ bool cardDraw(out vec4 color) {
     float lane = floor(p.x / 9.0), h = cardHash(lane + 60.0), up = fract(h * 7.0 + t * (0.012 + 0.014 * h));
     vec2 s = abs(p - vec2(lane * 9.0 + 2.0 + 5.0 * h + 2.0 * sin(t * 0.3 + h * 9.0), 52.0 - 100.0 * up));
     if (t > 10.0 && max(s.x, s.y) < 1.0 && abs(p.x) < 140.0) cardOver(c, mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.35, 0.10), up), 1.0 - up);
-    // ---- the letters. They are 4 pixels for each square, and 57 squares wide ----
+    // ---- the letters. They are 4 pixels for each square ----
     const float U = 4.0;
     for (int j = 0; j < 10; j++) {
         int l = CARD_WORD[j];
