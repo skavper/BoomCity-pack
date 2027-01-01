@@ -10,6 +10,7 @@ DROP=lambda k:round(5*k-1)                 # everything is this many pixels lowe
 KINDS={'page':1,'hero':2,'info':3,'tab':4,'city':5,'chip':6,'play':7,'wave':8}
 SIZES={'s':1,'m':1.5,'l':2,'h':2.4}        # as in tools/menus
 MAN=('.###.','.###.','.###.','.....','#####','#####','#####')
+CROWN=('#...#...#','##.###.##','#########','#########','.#######.','.#######.')
 SKULL=('.###.','#####','#.#.#','#####','.###.','.#.#.')
 def yml(name):
     """The list under this name in the config of BoomLobby. Every entry there is one line."""
@@ -48,7 +49,8 @@ def main():
     for i,(n,title,houses,blocks) in enumerate(CITIES):
         for l,level in enumerate(levels):
             im=new(); w=text(im,f"{money(float(worlds[i]['prize'])*float(level['prize']))} XP"); text(im,f'{houses} houses',0,8); text(im,f'{blocks} blocks',0,16)
-            todo.append((f'info_{i}_{l}',mark(im,'info',i,unit=98,b=w),23,60,98,5))
+            sign(im,CROWN,0,25); c=text(im,str(int(worlds[i]['crowns'])*int(level['crowns'])),12,24)
+            todo.append((f'info_{i}_{l}',mark(im,'info',i,n=c,unit=98,b=w),23,60,98,5))
         im=new(); w=tiny(im,title); todo.append((f'tab_{i}',mark(im,'tab',i,unit=62,b=w),7+61.25*i,106,62,1))
         todo.append((f'city_{i}',mark(Image.open(f'{HERE}/cities/{n}.png').convert('RGBA'),'city',i,unit=200),112,5,200,3))
         todo.append((f'small_{i}',f'city_{i}',8.5+61.25*i,95.5,58,3))

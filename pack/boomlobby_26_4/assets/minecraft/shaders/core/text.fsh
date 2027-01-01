@@ -350,6 +350,7 @@ vec3 shopLight(vec3 base, float sun, float sky, vec3 more) {
     vec3 lit = pow(base, vec3(2.2)) * (vec3(1.0, 0.92, 0.80) * sun * 2.5 + vec3(0.72, 0.80, 1.0) * sky + more);
     return pow(lit / (1.0 + lit * 0.30) * 1.12, vec3(1.0 / 2.2));
 }
+bool shopHidden = false;      // only the shadow of the thing, with a bit of light on its edge
 // One ray. The thing has its middle in 0, 0, 0 and cells of size 1. floor1: where the turntable is, 0 for none. wide: a pixel in cells.
 vec4 shopSee(vec3 o, vec3 d, Pose p, float floor1, float round1, vec3 tint, float wide, bool shade, out bool edge) {
     edge = false;
@@ -369,6 +370,7 @@ vec4 shopSee(vec3 o, vec3 d, Pose p, float floor1, float round1, vec3 tint, floa
             if (shopSolid(out1 + (in1.y < 0.5 ? -w : w))) open *= 1.0 - 0.40 * much.y;
             if (light > 0.0 && shopRay(at + n * 0.02, sun, no, x1, x2)) light = 0.0;
         }
+        if (shopHidden) return vec4(shopLight(vec3(0.10, 0.11, 0.14), light * 0.10, open * 0.35, tint * max(dot(n, back), 0.0) * 0.30), 1.0);
         return vec4(shopLight(texelFetch(Sampler0, ivec2(colour, 254), 0).rgb, light, open, tint * max(dot(n, back), 0.0) * 1.1), 1.0);
     }
     if (floor1 >= 0.0) return vec4(0.0);
@@ -647,7 +649,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
     int mode = green & 3;
     vec2 reach = vec2(menuData(65286).rg);
     float px = step1.x / 256.0;                      // a pixel of the screen, for a picture of size 1
-    if (mode == 0) { // a weapon in the list. green: 4 on, 8 was on, 16 * (0 for sale, 1 bought, 2 in use, 3 locked), 64 too expensive. wide.b: the shape. q 1, 1 is its corner
+    if (mode == 0) { // a weapon in the list. green: 4 on, 8 was on, 16 * (0 for sale, 1 bought, 2 in use, 3 locked), 64 too expensive, 128 only its shadow. wide.b: the shape. q 1, 1 is its corner
         bool on = (green & 4) != 0, was = (green & 8) != 0, poor = (green & 64) != 0;
         int state = (green >> 4) & 3;
         size = SHOP_CARD[wide.b];
@@ -664,7 +666,8 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         if (m > 0.5) color = menuButton(p, size, menuHex(0xD0D1D4), menuHex(0xECEDEE), menuHex(0x58585A), 0.0);
         vec2 w = floor(p - 3.0), in1 = vec2(size.x - 6.0, size.y - (wide.b == 0 || wide.b == 5 ? 17.0 : wide.b == 3 || wide.b == 4 ? 25.0 : 19.0));
         if (menuIn(p - 3.0, vec2(0.0), in1)) {
-            vec3 hi = state == 3 ? menuHex(0x2B2C2F) : state == 2 ? menuHex(0x6BBF4B) : state == 1 ? menuHex(0x5E7F96) : menuHex(0x6E7480), lo = state == 3 ? menuHex(0x1D1E20) : state == 2 ? menuHex(0x2F6A22) : state == 1 ? menuHex(0x2E4454) : menuHex(0x383C45);
+            shopHidden = (green & 128) != 0;
+            vec3 hi = shopHidden ? menuHex(0x5A5E68) : state == 3 ? menuHex(0x2B2C2F) : state == 2 ? menuHex(0x6BBF4B) : state == 1 ? menuHex(0x5E7F96) : menuHex(0x6E7480), lo = shopHidden ? menuHex(0x34373F) : state == 3 ? menuHex(0x1D1E20) : state == 2 ? menuHex(0x2F6A22) : state == 1 ? menuHex(0x2E4454) : menuHex(0x383C45);
             color.rgb = mix(hi, lo, floor(w.y / in1.y * 6.0) / 6.0);
             if (w.y < 1.0 || w.x < 1.0) color.rgb *= 0.6;
             float zoom = min((in1.x * 0.5 - 1.0) / reach.x, (in1.y * 0.5 - 1.0) / (reach.y + reach.x * 0.22)) * (wide.b == 1 ? 1.12 : wide.b == 2 ? 0.92 : 1.0) * max(come, 0.0);
@@ -672,10 +675,16 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
             float turn = m > 0.5 ? 0.9 + 1.5707963 + t * 1.2566371 : 0.9 + 1.5707963 + 0.35 * sin(t * 0.6283185 * 2.0 + float(i) * 0.7);
             vec2 a = (p - 3.0 - in1 * vec2(0.5, 0.5)) * vec2(1.0, -1.0) / max(zoom, 0.01);
             vec4 thing = zoom <= 0.01 ? vec4(0.0) : shopThing(a, px * unit / zoom, shopPose(turn, 0.0), 0.38, 0.0, 0.0, vec3(0.25), false);
-            if (state == 3) thing.rgb = mix(thing.rgb * 0.30, vec3(0.10, 0.11, 0.13), 0.35);
+            if (state == 3 && !shopHidden) thing.rgb = mix(thing.rgb * 0.30, vec3(0.10, 0.11, 0.13), 0.35);
             color.rgb = mix(color.rgb, thing.rgb, thing.a);
         }
-        if (state == 3) { // a lock before the level
+        if (state == 3 && (green & 128) != 0) { // a crown before how many it needs
+            ivec2 o = ivec2(floor(p - (size.x < 50.0 ? vec2(7.0, size.y - 12.0) : vec2(6.0))));
+            if (o.x >= 0 && o.x < 9 && o.y >= 0 && o.y < 6) {
+                int k = abs(o.x - 4);
+                if (o.y > 3 ? k < 4 : o.y > 1 || (o.y == 1 ? k != 2 : k == 0 || k == 4)) color.rgb = o.y < 2 ? menuHex(0xFFE58C) : o.y > 4 ? menuHex(0xC98F14) : SHOP_YELLOW;
+            }
+        } else if (state == 3) { // a lock before the level
             vec2 o = floor(p - (size.x < 50.0 ? vec2(4.0, size.y - 13.0) : vec2(6.0)));
             if (menuIn(o, vec2(0.0), vec2(7.0, 8.0))) {
                 bool bow = o.y < 4.0 && o.x >= 1.0 && o.x < 6.0 && (o.y < 1.0 ? o.x >= 2.0 && o.x < 5.0 : o.x == 1.0 || o.x == 5.0);
@@ -686,7 +695,7 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         if (on && (clicked == 2 || clicked == 3)) color.rgb = mix(color.rgb, vec3(1.0), 0.5 * exp(-s * 5.0));
         return true;
     }
-    if (mode == 1) { // on the stage. green: 4 it leaves, 8 * shape, 32 locked, 64 the next one comes from the left. q 1, 1 is the corner of the stage
+    if (mode == 1) { // on the stage. green: 4 it leaves, 8 * shape, 32 locked, 64 the next one comes from the left, 128 only its shadow. q 1, 1 is the corner of the stage
         bool old = (green & 4) != 0, locked = (green & 32) != 0;
         int shape = (green >> 3) & 3;
         size = SHOP_STAGE[shape];
@@ -703,8 +712,9 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
         float turn = t * 0.6283185, pit = shape == 1 ? 0.20 : 0.27;
         turn += 0.35 * sin(2.0 * turn) + 0.4 + more;
         vec2 a = (p - mid) * vec2(1.0, -1.0) / zoom;
+        shopHidden = (green & 128) != 0;
         vec4 thing = shopThing(a, px * unit / zoom, shopPose(turn, lift), pit, -reach.y - 5.0, max(reach.x * 1.02, 58.0), shopTint(shape == 0 || shape == 3 ? what.b : 5), true);
-        if (locked) thing.rgb = mix(vec3(dot(thing.rgb, vec3(0.3, 0.6, 0.1))), thing.rgb, 0.25) * 0.55;
+        if (locked && !shopHidden) thing.rgb = mix(vec3(dot(thing.rgb, vec3(0.3, 0.6, 0.1))), thing.rgb, 0.25) * 0.55;
         color = thing;
         vec3 bit;
         if (clicked == 2 && !old && s < 0.9 && shopSpark(p, mid, s, bit)) color = vec4(bit, 1.0);
@@ -837,10 +847,14 @@ bool menuDraw(out vec4 color) {
         color = vec4(c, come);
         return true;
     }
-    if (what.r == 3) { // the words in the box: the prize on the right, houses and blocks
+    if (what.r == 3) { // the words in the box: the prize on the right, and big under it the crowns, houses and blocks
         float m = opens || clicked < 5 ? menuOut((s - (opens ? 0.3 : 0.14)) / 0.3) : 1.0;
         ink = menuText(q, vec2(98.0 - float(wide.b) * menuSnap(1.0), 4.0), 1.0, ivec2(0), ivec2(wide.b, 8));
-        vec3 c = vec3(1.0, 0.88, 0.34);
+        vec3 c = vec3(1.0);
+        if (ink == 0) {
+            ink = menuText(q, vec2(98.0 - float(what.b) * menuSnap(1.5), 19.0), 1.5, ivec2(0, 24), ivec2(what.b, 8));
+            c = vec3(1.0, 0.82, 0.24);
+        }
         if (ink == 0) {
             bool upper = q.y < 25.0;
             ink = menuText(q, vec2(0.0, upper ? 15.0 : 26.0), 1.0, ivec2(0, upper ? 8 : 16), ivec2(98, 8));
