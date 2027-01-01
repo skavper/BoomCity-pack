@@ -21,6 +21,6 @@ def main():
     Image.new('RGBA',(1,1),(255,255,255,255)).save(f'{A}/textures/font/map/dot.png')
     json.dump(font([10+p for p in range(10)]),open(f'{A}/font/map/mini.json','w'),separators=(',',':'))
     json.dump({'palette':PALETTE},open(f'{REPO}/voxels/src/main/resources/city_map.json','w'),separators=(',',':'))
-    f=f'{REPO}/weapons/tools/text.vsh'; s=open(f).read(); s=re.sub(r'// ===== CITY MAP: .*?// ===== end of CITY MAP =====\n','',s,flags=re.S); at='#endif\n// ===== end of SMOOTH HUD'
-    assert s.count(at)==1 and 'cityMap(side' in s; open(f,'w').write(s.replace(at,glsl('map.vsh.glsl')+'// ===== end of CITY MAP =====\n'+at))
+    f=f'{REPO}/weapons/tools/text.vsh'; s=open(f).read(); s=re.sub(r'// ===== CARD: .*?// ===== end of CARD =====\n','',s,flags=re.S); s=re.sub(r'// ===== CITY MAP: .*?// ===== end of CITY MAP =====\n','',s,flags=re.S); at='#endif\n// ===== end of SMOOTH HUD'
+    assert s.count(at)==1 and 'cityMap(side' in s; open(f,'w').write(s.replace(at,open(f'{HERE}/../card/card.vsh.glsl').read()+glsl('map.vsh.glsl')+'// ===== end of CITY MAP =====\n'+at))
 if __name__=='__main__': main()
