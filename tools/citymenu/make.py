@@ -55,7 +55,7 @@ def main():
         todo.append((f'city_{i}',mark(Image.open(f'{HERE}/cities/{n}.png').convert('RGBA'),'city',i,unit=200),112,5,200,3))
         todo.append((f'small_{i}',f'city_{i}',8.5+61.25*i,95.5,58,3))
     for l,v in enumerate(levels):
-        im=new(); tiny(im,v['title']); tiny(im,f"{v['win-percent']}% in {v['minutes']} min",0,8); todo.append((f'level_{l}',mark(im,'chip',5,unit=100,b=98),7,149,100,1))
+        im=new(); tiny(im,v['title']); tiny(im,f"{v['win-percent']}% in {v['minutes']} min" if int(v['minutes']) else f"{v['win-percent']}% no time limit",0,8); todo.append((f'level_{l}',mark(im,'chip',5,unit=100,b=98),7,149,100,1))
     for n,(title,line) in{1:('Solo','just you'),2:('Duo','up to 2'),3:('Trio','up to 3'),4:('Squad','up to 4'),5:('Squad','up to 5')}.items():
         im=new(); tiny(im,title); tiny(im,line,0,8); sign(im,MAN,0,16); todo.append((f'party_{n}',mark(im,'chip',6,n,unit=100,b=88),108,149,100,1))
     im=new(); tiny(im,'PLAY'); todo.append(('play',mark(im,'play',7,unit=114,b=112),199,149,114,1)); todo.append(('wave',mark(new(),'wave',unit=320),0,0,320,6))
@@ -74,12 +74,12 @@ def main():
     print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 def shaders():
     menu=open(f'{HERE}/menu.glsl').read().replace('//CHANGELOG\n',open(f'{HERE}/../changelog/changelog.glsl').read()).replace('//SHOP\n',open(f'{HERE}/../shop/shop.glsl').read()).replace('//SKILLS\n',open(f'{HERE}/../skills/skills.glsl').read().replace('//SIZES\n',', '.join(f'{z:.2f}' for z in pieces.SIZES))); m=json.load(open(f'{PACK}/pack.mcmeta')); have={e['directory']:e for e in m['overlays']['entries']}
-    menu=menu.replace('bool menuDraw(',open(f'{HERE}/../card/card.fsh.glsl').read()+open(f'{HERE}/../map/map.fsh.glsl').read()+'bool menuDraw(',1)
+    menu=menu.replace('bool menuDraw(',open(f'{HERE}/../card/card.fsh.glsl').read().replace('@HOUSE@',','.join(map(str,json.load(open(f'{HERE}/../card/palette.json')))))+open(f'{HERE}/../map/map.fsh.glsl').read()+'bool menuDraw(',1)
     for v in(2,3,4):
         s=open(f'{HERE}/text_26_{v}.fsh').read(); inc='#moj_import' if v==2 else '#include'
         gate='#if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)\n'
         if v<4: s=s.replace('\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)','\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n#define AFFECTED_BY_FOG_AND_LIGHT\n#endif\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)',1)
-        a=s.index('void main()'); s=s[:a]+gate+f'{inc} <minecraft:globals.glsl>\n#endif\n'+menu+'\n'+s[a:]
+        a=s.index('void main()'); s=s[:a]+gate+f'{inc} <minecraft:globals.glsl>\n{"" if v==2 else "layout(location = 4) "}flat in ivec3 menuBox;\n#endif\n'+menu+'\n'+s[a:]
         b=s.index('if (color.a < 0.1)'); s=s[:b]+gate.rstrip()+'\n    vec4 drawn;\n    if (mapDraw(drawn) || menuDraw(drawn)) {\n        color = drawn * ColorModulator;\n        if (color.a < 0.004) discard;\n    } else\n#endif\n    '+s[b:]
         d=f'{PACK}/boomlobby_26_{v}/assets/minecraft/shaders/core'; os.makedirs(d,exist_ok=True); open(f'{d}/text.fsh','w').write(s)
         f=f'boomweapons_26_{v}'; have[f'boomlobby_26_{v}']={**have[f],'directory':f'boomlobby_26_{v}'}

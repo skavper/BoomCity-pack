@@ -46,9 +46,10 @@ vec4 calculateFinalColor(vec4 color) {
 
 #if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)
 #include <minecraft:globals.glsl>
+layout(location = 4) flat in ivec3 menuBox;
 #endif
 // ===== CITY MENU: the menu at the squares of the lobby. Made by tools/citymenu/make.py in BoomCity-pack, change it there (menu.glsl) =====
-// A picture of 256 x 256 with a secret pixel in its last corner is not drawn as a picture. This draws it, in every frame again.
+// A picture with a secret pixel in its last corner is not drawn as a picture. This draws it, in every frame again.
 // Next to that pixel stand what it is, which city or button, how many people, and how wide it is on the page.
 // The colour of the text is no colour. It says what happened last, see CityPage.java in BoomVoxels:
 //   red + 240 * (blue / 16) = when, in ticks of the world modulo 2400.   green = city + 5 * city before, + 25 for the small pictures
@@ -62,13 +63,24 @@ vec3 menuHex(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255),
 float menuOut(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - p * p * p; }
 float menuBack(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - 2.4 * p * p * p + 1.4 * p * p; }
 bool menuIn(vec2 q, vec2 a, vec2 size) { return all(greaterThanEqual(q, a)) && all(lessThan(q, a + size)); }
+// The pictures are 256 x 256 in pack/, but most of that is empty. tools/pack_small.py makes them smaller in the finished pack: the rows from the top until the last one with
+// something in it, and the last two rows, pixel after pixel in a square of n x n. text.vsh says where that is in the texture. p: the place in the 256 x 256.
+vec4 menuTexel(ivec2 p) {
+    int n = menuBox.z;
+    if (n == 256) return texelFetch(Sampler0, p, 0);
+    int i = p.y * 256 + p.x;
+    if (i >= 65024) i += n * n - 65536;
+    else if (i >= n * n) return vec4(0.0);
+    int y = int((float(i) + 0.5) / float(n));
+    return texelFetch(Sampler0, menuBox.xy + ivec2(i - y * n, y), 0);
+}
 // Letters and signs: size pixels of the texture from its pixel from, with o as the corner on the page and z on the page for one pixel. Both snap to the pixels of the
 // screen, so every line of a letter is equally wide. 1 on a letter, 2 on the shadow of one, which is one pixel to the right and lower, 0 beside it.
 float menuPixels = 1.0; // pixels of the screen for 1 on the page
 float menuSnap(float z) { return max(1.0, floor(z * menuPixels + 0.49)) / menuPixels; }
 bool menuArt(vec2 q, ivec2 from, ivec2 size) {
     ivec2 t = ivec2(floor(q));
-    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.05;
+    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && menuTexel(from + t).a > 0.05;
 }
 int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
     q = (q - floor(o * menuPixels + 0.49) / menuPixels) / menuSnap(z);
@@ -76,7 +88,7 @@ int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
 }
 // ----- The cities. A picture is no picture but a whole city of 160 x 160 cells, see city.py for what each pixel means. A ray walks through it for every pixel on
 // the screen, in every frame again, so it is sharp in every window and turns as smoothly as the game runs. -----
-ivec4 menuData(int i) { return ivec4(texelFetch(Sampler0, ivec2(i & 255, i >> 8), 0) * 255.0 + 0.5); }
+ivec4 menuData(int i) { return ivec4(menuTexel(ivec2(i & 255, i >> 8)) * 255.0 + 0.5); }
 int menuBrick(ivec3 c) { // the number of the brick in this place, 0 is air
     ivec4 column = menuData(c.z * 40 + c.x);
     if (c.y >= column.b) return 0;
@@ -152,12 +164,12 @@ vec4 menuSee(vec3 o, vec3 d, int city, int start, int high, float wide, inout ve
     }
     vec3 warm = city < 2 ? vec3(1.0, 0.93, 0.80) : city == 2 ? vec3(1.0, 0.80, 0.55) : city == 3 ? vec3(1.0, 0.78, 0.62) : vec3(1.0, 0.74, 0.55);
     vec3 cool = city < 2 ? vec3(0.62, 0.76, 1.0) : city == 2 ? vec3(0.78, 0.70, 0.90) : city == 3 ? vec3(0.58, 0.55, 0.95) : vec3(0.52, 0.42, 0.72);
-    vec3 base = pow(texelFetch(Sampler0, ivec2(colour, 254), 0).rgb, vec3(2.2)), lit = base * (warm * near.z * 2.3 + cool * near.w);
+    vec3 base = pow(menuTexel(ivec2(colour, 254)).rgb, vec3(2.2)), lit = base * (warm * near.z * 2.3 + cool * near.w);
     return vec4(pow(lit / (1.0 + lit * 0.35) * 1.18, vec3(1.0 / 2.2)), 1.0);
 }
 // at: where on the picture, from -1 to 1 in x, y up. step1: how much of that one pixel on the screen is. angle: how far it is turned.
 vec4 menuCityAt(vec2 at, vec2 step1, int city, float angle) {
-    ivec3 head = ivec3(texelFetch(Sampler0, ivec2(0, 254), 0).rgb * 255.0 + 0.5);
+    ivec3 head = ivec3(menuTexel(ivec2(0, 254)).rgb * 255.0 + 0.5);
     int start = head.r + 256 * head.g;
     float cell = city == 0 ? 1.0 : city == 1 ? 1.5 : float(city), aim = city == 0 ? 47.0 : city == 1 ? 26.0 : city == 2 ? 17.0 : city == 3 ? 11.0 : 8.0;
     vec3 eye = vec3(cos(angle) * 312.0, 163.0 + 25.0 / cell, sin(angle) * 312.0), front = normalize(vec3(0.0, aim, 0.0) - eye), right = normalize(vec3(-front.z, 0.0, front.x)), up = cross(right, front);
@@ -381,7 +393,7 @@ vec4 shopSee(vec3 o, vec3 d, Pose p, float floor1, float round1, vec3 tint, floa
             if (light > 0.0 && shopRay(at + n * 0.02, sun, no, x1, x2)) light = 0.0;
         }
         if (shopHidden) return vec4(shopLight(vec3(0.10, 0.11, 0.14), light * 0.10, open * 0.35, tint * max(dot(n, back), 0.0) * 0.30), 1.0);
-        return vec4(shopLight(texelFetch(Sampler0, ivec2(colour, 254), 0).rgb, light, open, tint * max(dot(n, back), 0.0) * 1.1), 1.0);
+        return vec4(shopLight(menuTexel(ivec2(colour, 254)).rgb, light, open, tint * max(dot(n, back), 0.0) * 1.1), 1.0);
     }
     if (floor1 >= 0.0) return vec4(0.0);
     // The turntable: a round plate of steel with a yellow and black edge.
@@ -755,7 +767,7 @@ vec3 skillTint(int b, int which) { // light, color, dark edge
 float skillBox(vec2 p, vec2 half1, float r) { vec2 a = abs(p) - half1 + r; return length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - r; }
 vec4 skillIcon(vec2 p, int i) { // p in 24 pixels
     ivec2 t = ivec2(floor(p));
-    return any(lessThan(t, ivec2(0))) || any(greaterThan(t, ivec2(23))) ? vec4(0.0) : texelFetch(Sampler0, ivec2(i % 10, i / 10) * 24 + t, 0);
+    return any(lessThan(t, ivec2(0))) || any(greaterThan(t, ivec2(23))) ? vec4(0.0) : menuTexel(ivec2(i % 10, i / 10) * 24 + t);
 }
 void skillPut(inout vec3 c, vec3 ink, float d, float px) { c = mix(c, ink, clamp(0.5 - d / px, 0.0, 1.0)); }
 // Smooth letters, see smooth.py: how far a point is from the edge of a letter, in pixels of the picture. More than 0 is inside.
@@ -763,8 +775,8 @@ float skillEdge(vec2 q, int part, ivec2 low, ivec2 high) {
     q -= 0.5;
     ivec2 t = ivec2(floor(q));
     vec2 f = q - vec2(t);
-    float a = texelFetch(Sampler0, clamp(t, low, high), 0)[part], b = texelFetch(Sampler0, clamp(t + ivec2(1, 0), low, high), 0)[part];
-    float c = texelFetch(Sampler0, clamp(t + ivec2(0, 1), low, high), 0)[part], d = texelFetch(Sampler0, clamp(t + 1, low, high), 0)[part];
+    float a = menuTexel(clamp(t, low, high))[part], b = menuTexel(clamp(t + ivec2(1, 0), low, high))[part];
+    float c = menuTexel(clamp(t + ivec2(0, 1), low, high))[part], d = menuTexel(clamp(t + 1, low, high))[part];
     return (mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.0 - 128.0) / 32.0;
 }
 const float SKILL_SIZE[4] = float[4](2.00, 1.50, 1.00, 0.75);
@@ -858,94 +870,78 @@ bool skillDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, ivec3 d
     return true;
 }
 // ----- end of SKILLS -----
-// ===== CARD: "WELL DONE!", see tools/card. vertexColor: red = age in ticks, blue = pixels of the screen for one of the interface =====
-// The letters W E L D O N ! are 9 squares high. Each number is a row of one, its first bit is on the left.
-const int CARD_ABC[63] = int[63](455, 455, 471, 471, 511, 511, 511, 495, 198, 63, 63, 7, 31, 31, 7, 7, 63, 63, 7, 7, 7, 7, 7, 7, 7, 63, 63, 31, 63, 119, 119, 119, 119, 119, 63, 31, 62, 127, 119, 119, 119, 119, 119, 127, 62, 231, 239, 239, 255, 255, 247, 247, 231, 231, 7, 7, 7, 7, 7, 2, 0, 7, 7);
-const int CARD_WIDE[7] = int[7](9, 6, 6, 7, 7, 8, 3), CARD_AT[10] = int[10](0, 10, 17, 24, 0, 34, 42, 50, 59, 66);     // how wide they are, and where each one of the words starts
-const float CARD_ALL = 69.0;
-const int CARD_WORD[10] = int[10](0, 1, 2, 2, -1, 3, 4, 5, 1, 6);
+// ===== CARD: the ticket when the building of the objective is gone, see tools/card. vertexColor: red = age in ticks, green = which piece, alpha = 22, or 24 for the house =====
+// texCoord0 is the place on the ticket, 0 to 306 and 0 to 122. The same numbers are in card.vsh.glsl.
+const float CARD_W = 306.0, CARD_H = 122.0, CARD_S = 210.0;
+const int CARD_HOUSE[64] = int[64](0,855311,2494224,2365724,3416080,2631209,3548701,2502951,3289391,4796955,2964024,3748922,7283231,5521192,3885383,2961273,5065283,6769704,5337382,8867097,7030587,4936790,10499116,8280884,6774089,6069534,6053727,8869451,7827523,4874630,12608020,9987134,8023641,10909477,7171181,9529430,9079120,7370879,10972509,8945514,6191775,11511091,11698773,8684931,10325612,7114171,9278357,14922036,11641207,11115921,10594216,9939656,13350794,11718291,11973549,8237036,12566205,14273188,13814465,11389415,15852203,13948373,15329764,16382452);
 float cardHash(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.547); }
-float cardOut(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - p * p * p; }
-float cardBack(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - 3.2 * p * p * p + 2.2 * p * p; }
-void cardOver(inout vec4 under, vec3 c, float a) { float all = a + under.a * (1.0 - a); under = vec4(all > 0.0 ? (c * a + under.rgb * under.a * (1.0 - a)) / all : vec3(0.0), all); }
-bool cardBit(int l, vec2 p) {
-    ivec2 c = ivec2(floor(p));
-    return c.x >= 0 && c.x < 9 && c.y >= 0 && c.y < 9 && ((CARD_ABC[l * 9 + c.y] >> c.x) & 1) == 1;
+float cardIn(vec2 q, vec4 box) { return q.x > box.x && q.y > box.y && q.x < box.x + box.z && q.y < box.y + box.w ? 1.0 : 0.0; }
+float cardPop(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - 2.7 * p * p * p + 1.7 * p * p; }
+// Whether there is paper here. The corners are round, there is half a hole at each end of the line between the two parts, and that line is rough when it is torn.
+bool cardPaper(vec2 q, bool stub, float t) {
+    vec2 edge = min(q, vec2(CARD_W, CARD_H) - q);
+    if (edge.x < 0.0 || edge.y < 0.0 || edge.x + edge.y < 3.0) return false;
+    float tear = CARD_S + (t > 132.0 ? floor(cardHash(floor(q.y / 2.0)) * 3.0) - 1.0 : 0.0);
+    if (stub != (q.x > tear)) return false;
+    return length(q - vec2(CARD_S, 0.0)) > 7.0 && length(q - vec2(CARD_S, CARD_H)) > 7.0;
 }
-// 0 nothing, 1 the thick dark line around, 2 the side under it, 3 the face
-int cardLetter(int l, vec2 p) {
-    if (cardBit(l, p)) return 3;
-    if (cardBit(l, p - vec2(0.0, 0.5)) || cardBit(l, p - vec2(0.0, 1.0))) return 2;
-    for (int i = 0; i < 4; i++) {
-        vec2 o = vec2(i < 2 ? -0.75 : 0.75, (i & 1) == 0 ? -0.75 : 0.75);
-        if (cardBit(l, p + o) || cardBit(l, p + o - vec2(0.0, 1.0))) return 1;
+vec3 cardPrint(vec2 q, float t) {
+    vec3 c = vec3(0.953, 0.914, 0.824);
+    vec2 i = floor(q);
+    if (q.y < 17.0 || min(q.x, CARD_W - q.x) < 5.0) c = vec3(0.878, 0.314, 0.227);
+    else if (abs(q.x - CARD_S) < 1.0) { if (mod(i.y - 9.0, 5.0) < 3.0 && i.x == CARD_S) c = vec3(0.718, 0.663, 0.533); }
+    else if (cardIn(q, vec4(11.0, 22.0, 66.0, 62.0)) > 0.5) c = vec3(0.902, 0.847, 0.722);
+    else if (i.y == 55.0 && q.x > 90.0 && q.x < CARD_S - 6.0 && mod(i.x, 2.0) < 1.0) c = vec3(0.718, 0.663, 0.533);
+    else if (q.y > 98.0 && q.y < 112.0 && q.x > CARD_S + 13.0 && q.x < CARD_S + 77.0) {
+        float n = floor((i.x - CARD_S - 13.0) / 2.0);
+        if (mod(i.x - CARD_S - 13.0, 2.0) < 1.0 || mod(n * 7.0, 3.0) < 0.5) c = vec3(0.227, 0.173, 0.149);
     }
-    return 0;
+    return c;
 }
-// How letter i stands at this moment. x and y = moved by, z = how big, w = how clear
-vec4 cardPose(int i, float t) {
-    float p = (t - 2.0) / 7.0;                      // thrown out of the middle
-    float shake = 3.0 * exp(-max(t - 3.0, 0.0) * 0.22);
-    return vec4((CARD_ALL * 0.5 - float(CARD_AT[i] + 3)) * 4.0 * (1.0 - cardBack(p)) + shake * (cardHash(floor(t * 1.5)) - 0.5) * 2.0, shake * (cardHash(floor(t * 1.5) + 9.0) - 0.5) * 2.0,
-        0.25 + 0.75 * cardBack(p) + 0.25 * sin(clamp((t - 7.0) / 5.0, 0.0, 1.0) * 3.14159), clamp(p * 5.0, 0.0, 1.0));
-}
-// Squares that fly out of a place and fall. All fall equally fast, so every one stays in its own slice of a circle, and only one slice has to be looked at.
-void cardBits(inout vec4 c, vec2 q, vec2 from, float slices, float lo, float hi, float speed, float t, float seed) {
-    if (t <= 0.0) return;
-    vec2 p = q - from - vec2(0.0, 0.055 * t * t);
-    float a = atan(p.y, p.x) / 6.2831853 * slices, n = floor(a);
-    float turn = (n + 0.5) / slices * 6.2831853;
-    if (turn < lo || turn > hi) return;
-    float h = cardHash(n + seed), far = speed * (0.35 + 0.65 * h) * 9.0 * (1.0 - exp(-t / 9.0));
-    turn += (cardHash(n + seed + 31.0) - 0.5) * 0.5 / slices * 6.2831853;
-    vec2 d = p - vec2(cos(turn), sin(turn)) * far;
-    float m = cardHash(n + seed + 55.0);
-    float roll = t * (0.25 + 0.4 * h) + h * 6.0, s = 1.5 + 2.5 * cardHash(n + seed + 7.0);
-    vec2 e = vec2(d.x * cos(roll) + d.y * sin(roll), d.y * cos(roll) - d.x * sin(roll));
-    if (max(abs(e.x), abs(e.y)) > s) return;
-    vec3 k = m < 0.35 ? vec3(1.0, 0.62, 0.16) : m < 0.6 ? vec3(0.45, 0.43, 0.44) : m < 0.8 ? vec3(0.28, 0.26, 0.27) : vec3(0.62, 0.30, 0.20);
-    if (e.y < -s * 0.3) k *= 1.3;
-    cardOver(c, k, clamp((46.0 - t) / 12.0, 0.0, 1.0));
+float cardStroke(vec2 q, vec2 a, vec2 b, float done, float seed) {
+    vec2 d = b - a;
+    float all = length(d), f = dot(q - a, d) / (all * all), side = (q.x - a.x) * d.y / all - (q.y - a.y) * d.x / all;
+    if (f < 0.0 || f > done) return 0.0;
+    side += 1.2 * sin(f * 9.0 + seed) + 0.6 * sin(f * 23.0 + seed * 3.0);
+    return abs(side) < 1.5 + 1.1 * sin(3.14 * min(1.0, f * 1.15)) + 0.6 * cardHash(floor(f * 40.0) + seed) ? 1.0 : 0.0;
 }
 bool cardDraw(out vec4 color) {
-    float t = vertexColor.r, left = clamp((72.0 - t) / 8.0, 0.0, 1.0);
-    vec2 q = texCoord0, p = floor(q) + 0.5;         // p stands on the pixels of the interface
-    vec4 c = vec4(0.0);
-    const float CY = -2.0;
-    // ---- what is behind the letters ----
-    float far = length((p - vec2(0.0, 2.0)) * vec2(1.0, 1.15)), a = atan(p.y, p.x), rough = 6.0 * cardHash(floor(a * 7.0) + floor(far / 9.0) * 17.0);
-    float smoke = clamp(1.0 - (abs(p.x) + rough) / (160.0 * cardOut(t / 9.0) + 1.0), 0.0, 1.0) * clamp((48.0 + rough - abs(p.y - 12.0)) / 14.0, 0.0, 1.0);
-    cardOver(c, vec3(0.05, 0.035, 0.035), min(smoke * 1.6, 0.74));
-    float ball = 110.0 * cardOut(t / 8.0), hot = (ball - far - rough * 2.0) / 30.0 - t * 0.16;
-    if (far < ball && hot > -0.9 && t < 13.0) cardOver(c, hot > 0.5 ? vec3(1.0, 0.98, 0.85) : hot > 0.0 ? vec3(1.0, 0.80, 0.25) : hot > -0.5 ? vec3(1.0, 0.48, 0.10) : vec3(0.72, 0.18, 0.06), clamp((13.0 - t) / 6.0, 0.0, 1.0));
-    float ring = abs(far - 15.0 * t);
-    if (ring < 4.0) cardOver(c, vec3(1.0, 0.9, 0.7), clamp(1.0 - t / 11.0, 0.0, 1.0) * 0.9);
-    cardBits(c, p, vec2(0.0), 40.0, -3.15, 3.15, 26.0, t - 1.0, 0.0);
-    cardBits(c, p, vec2(0.0), 54.0, -3.15, 3.15, 20.0, t - 1.0, 400.0);
-    cardBits(c, p, vec2(0.0), 28.0, -3.15, 0.0, 15.0, t - 2.0, 800.0);
-    // Sparks rise from the ground.
-    float lane = floor(p.x / 9.0), h = cardHash(lane + 60.0), up = fract(h * 7.0 + t * (0.012 + 0.014 * h));
-    vec2 s = abs(p - vec2(lane * 9.0 + 2.0 + 5.0 * h + 2.0 * sin(t * 0.3 + h * 9.0), 52.0 - 100.0 * up));
-    if (t > 10.0 && max(s.x, s.y) < 1.0 && abs(p.x) < 140.0) cardOver(c, mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.35, 0.10), up), 1.0 - up);
-    // ---- the letters. They are 4 pixels for each square ----
-    const float U = 4.0;
-    for (int j = 0; j < 10; j++) {
-        int l = CARD_WORD[j];
-        if (l < 0) continue;
-        float half1 = float(CARD_WIDE[l]) * 0.5, start = float(CARD_AT[j]);
-        vec4 pose = cardPose(j, t);
-        if (pose.w <= 0.0) continue;
-        vec2 o = (q - vec2((start + half1 - CARD_ALL * 0.5) * U + pose.x, CY + pose.y)) / (U * pose.z) + vec2(half1, 4.5);
-        if (o.x < -0.8 || o.x > half1 * 2.0 + 0.8 || o.y < -0.8 || o.y > 10.8) continue;
-        int part = cardLetter(l, o);
-        if (part == 0) continue;
-        float y = clamp(o.y / 9.0, 0.0, 1.0);
-        float lick = y + 0.10 * sin(o.x * 2.1 + t * 0.9 + float(j)) + 0.06 * sin(o.x * 4.7 - t * 1.4);
-        vec3 face = lick < 0.28 ? vec3(1.0, 0.97, 0.72) : lick < 0.55 ? vec3(1.0, 0.83, 0.25) : lick < 0.80 ? vec3(1.0, 0.56, 0.10) : vec3(0.93, 0.30, 0.07);
-        face = mix(face, vec3(1.0), clamp(1.0 - (t - 5.0) / 6.0, 0.0, 1.0));
-        cardOver(c, part == 3 ? face : part == 2 ? vec3(0.42, 0.07, 0.03) : vec3(0.06, 0.03, 0.03), pose.w);
+    if (vertexColor.a > 23.0) {     // the house
+        ivec3 b = ivec3(vertexColor.rgb + 0.5);
+        int all = b.r << 16 | b.g << 8 | b.b, n = (all >> (18 - 6 * int(clamp(texCoord0.x, 0.0, 3.99)))) & 63;
+        if (n == 0) discard;
+        vec3 c = vec3(float(CARD_HOUSE[n] >> 16), float((CARD_HOUSE[n] >> 8) & 255), float(CARD_HOUSE[n] & 255)) / 255.0;
+        color = vec4(mix(c, vec3(dot(c, vec3(0.25)) + 0.118), texCoord0.y), 1.0);
+        return true;
     }
-    color = vec4(c.rgb, c.a * left);
+    float t = vertexColor.r;
+    int piece = int(vertexColor.g + 0.5);
+    vec2 q = floor(texCoord0) + 0.5;
+    color = vec4(0.0);
+    if (piece < 2) {
+        if (cardPaper(q, piece == 1, t)) {
+            color = vec4(cardPrint(q, t), 1.0);
+            // The pictures of the blocks are in another font, which may be drawn before this one. So they lie in holes with a dark edge.
+            for (int i = 0; i < 3; i++) {
+                float big = 9.0 * cardPop((t - 14.0 - float(i) * 3.0) / 6.0), far = max(abs(texCoord0.x - 94.5), abs(texCoord0.y - 24.5 - 11.0 * float(i)));
+                if (t < 14.0 + float(i) * 3.0 || float(i) >= vertexColor.b || far > big * 0.5 + 1.0) continue;
+                if (far < big * 0.5 - 0.25) discard;
+                color.rgb = vec3(0.10, 0.086, 0.078);
+            }
+        } else if (cardPaper(q - vec2(2.0, 4.0), piece == 1, t)) color = vec4(0.0, 0.0, 0.0, 0.35);
+    } else if (piece == 2) {
+        float done = (t - 84.0) / 5.5, first = clamp(done, 0.0, 1.0), second = clamp(done - 1.0, 0.0, 1.0);
+        first = 1.0 - pow(1.0 - first, 3.0); second = 1.0 - pow(1.0 - second, 3.0);
+        if (cardStroke(q, vec2(15.0, 27.0), vec2(73.0, 79.0), first, 1.0) + cardStroke(q, vec2(73.0, 26.0), vec2(15.0, 80.0), second, 4.0) > 0.0) color = vec4(0.847, 0.149, 0.173, 1.0);
+    } else if (piece == 3) {
+        vec2 edge = vec2(32.0, 10.0) - abs(q);
+        if (min(edge.x, edge.y) < 2.0 && edge.x + edge.y > 1.5) color = vec4(0.173, 0.373, 0.722, 0.92);
+    } else {
+        // Dust under the stamp. All of it falls equally fast, so every bit stays in its own slice of a circle.
+        float s = t - 98.0, a = atan(texCoord0.y - 0.05 * s * s, texCoord0.x) / 6.2831853 * 26.0, n = floor(a), turn = (n + 0.5) / 26.0 * 6.2831853;
+        vec2 d = texCoord0 - vec2(0.0, 0.05 * s * s) - vec2(cos(turn), sin(turn) * 0.8) * (26.0 + 46.0 * cardHash(n + 7.0)) * (1.0 - exp(-s / 5.0));
+        if (max(abs(d.x), abs(d.y)) < 0.8 + cardHash(n) * 1.2) color = vec4(mix(vec3(0.769, 0.694, 0.518), vec3(0.953, 0.914, 0.824), cardHash(n + 3.0)), clamp((16.0 - s) / 6.0, 0.0, 1.0));
+    }
     return true;
 }
 // ===== end of CARD =====
@@ -1000,13 +996,14 @@ bool mapDraw(out vec4 color) {
 // ===== end of CITY MAP =====
 bool menuDraw(out vec4 color) {
     color = vec4(0.0);
-    if (textureSize(Sampler0, 0) != ivec2(256) || ivec4(round(texelFetch(Sampler0, ivec2(255), 0) * 255.0)) != ivec4(78, 29, 176, 255)) return false;
-    ivec3 what = ivec3(round(texelFetch(Sampler0, ivec2(254, 255), 0).rgb * 255.0));
-    ivec3 wide = ivec3(round(texelFetch(Sampler0, ivec2(253, 255), 0).rgb * 255.0));
+    if (menuBox.z == 0) return false;
+    vec2 all1 = (0.01 + (texCoord0 * 256.0 - vec2(menuBox.xy) - 0.01) / (float(menuBox.z) - 0.02) * 255.98) / 256.0;    // from 0 to 1 on the picture. The game leaves out 0.01 pixels at every edge
+    ivec3 what = ivec3(round(menuTexel(ivec2(254, 255)).rgb * 255.0));
+    ivec3 wide = ivec3(round(menuTexel(ivec2(253, 255)).rgb * 255.0));
     ivec3 data = ivec3(round(vertexColor.rgb * 255.0));
-    vec2 texel = texCoord0 * 256.0, step1 = fwidth(texel);
+    vec2 texel = all1 * 256.0, step1 = fwidth(texel);
     float unit = float(wide.r + 256 * wide.g);
-    vec2 q = texCoord0 * unit;
+    vec2 q = all1 * unit;
     menuPixels = floor(256.0 / step1.x + 0.5) / unit; // the picture is a whole number of pixels wide. Without this step it would differ a tiny bit from pixel to pixel
     int ink;
     float ticks = GameTime * 24000.0, age = mod(ticks - float(data.r + 240 * (data.b >> 4)), 2400.0);
@@ -1016,8 +1013,8 @@ bool menuDraw(out vec4 color) {
     bool small = data.g >= 25, opens = clicked == 15;
     float e = old == sel ? 1.0 : 1.0 - exp(-s * 16.0);
     vec3 tint = mix(menuCity(old), menuCity(sel), old == sel ? 1.0 : smoothstep(0.0, 0.4, s));
-    if (what.r >= 60) return skillDraw(texCoord0, unit, what, wide, step1, data, s, t, color); // the skill tree, see tools/skills
-    if (what.r >= 40) return shopDraw(texCoord0, unit, what, wide, step1, data.g, clicked, s, t, color); // the weapons, quests and store, see tools/shop
+    if (what.r >= 60) return skillDraw(all1, unit, what, wide, step1, data, s, t, color); // the skill tree, see tools/skills
+    if (what.r >= 40) return shopDraw(all1, unit, what, wide, step1, data.g, clicked, s, t, color); // the weapons, quests and store, see tools/shop
     if (what.r >= 20) return logDraw(q, what, wide, data.g, clicked, s, t, color); // the changelog, see tools/changelog
     // Everything on the page comes a little later than the page.
     float come = 1.0;
