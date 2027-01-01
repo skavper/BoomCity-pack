@@ -20,7 +20,7 @@ def glsl(name): return open(f'{HERE}/{name}').read().replace('@PALETTE@',','.joi
 def main():
     os.makedirs(f'{A}/font/map',exist_ok=True); os.makedirs(f'{A}/textures/font/map',exist_ok=True)
     Image.new('RGBA',(1,1),(255,255,255,255)).save(f'{A}/textures/font/map/dot.png'); Image.new('RGBA',(7,8),(255,255,255,1)).save(f'{A}/textures/font/map/clear.png')
-    json.dump(font([10+p for p in range(9)],0),open(f'{A}/font/map/mini.json','w'),separators=(',',':'))
+    json.dump(font([10+p for p in range(10)],0),open(f'{A}/font/map/mini.json','w'),separators=(',',':'))
     im=new(); w=tiny(im,'City map'); mark(im,'page',unit=344,b=w).save(f'{A}/textures/font/map/page.png'); drop={}; wide={}
     for i,(n,k) in enumerate(SIZES.items()):
         line=3; middle=round(98*k)+DROP(k)-4-9*line      # the middle of the city on the page

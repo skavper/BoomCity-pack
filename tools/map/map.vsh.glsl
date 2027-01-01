@@ -85,6 +85,14 @@ void cityMap(int side, inout vec3 pos, inout vec2 uv, inout vec4 color) {
             paint = vec3(1.0);
             kind = 4.0;
         }
+        if (piece == 9) { // the arrow of the objective, in its box at the top: see goal() in Hud.java. The spaces say how far it is from the middle of the screen, the line of
+            // the box, and 1 = the player is there. Red is the way to go, 0 = straight on, green how far that is from 2 ticks ago, blue the tick
+            vec2 at = vec2(floor(window.x * 0.5 + 0.01) + float((band & 4095) - 2048), 20.0 + 17.0 * float(((band >> 12) & 31) - 1));
+            uv = (corner * 2.0 - 1.0) * 13.0;
+            pos.xy = at + uv + vec2(0.0, size == 1 ? 2.0 * sin(GameTime * 24000.0 * 0.5236) : 0.0);
+            color = vec4(mapPack(vec3(1.0, 0.42, 0.37)), 0.98 + scale, (float(c.r) - float(c.g - 128) * mapLate(float(c.b), 240.0)) / 256.0 * 6.2831853, 17.0);
+            return;
+        }
         bool house = piece == 2 || piece == 3;
         if (kind == 7.0) p = clamp(p, vec2(-42.0), vec2(42.0));
         uv = house ? corner : kind == 11.0 ? p : (corner * 2.0 - 1.0) * 4.0;

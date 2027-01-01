@@ -44,6 +44,12 @@ bool mapDraw(out vec4 color) {
         float inside = min(5.4 - p.y - p.x * 2.0, p.y + 4.6 - max(0.0, 2.2 - p.x) * 0.9);
         if (inside < 0.0) discard;
         color.rgb = inside < 1.3 ? vec3(0.05) : vec3(1.0);
+    } else if (kind == 15) { // the arrow of the objective: two sides, one in the light. It points up when the goal is straight ahead
+        vec2 p = (floor(q * 2.0) + 0.5) * 0.5;
+        p = vec2(p.x * cos(seed) + p.y * sin(seed), p.y * cos(seed) - p.x * sin(seed));
+        float x = abs(p.x), inside = min((p.y + 11.0) * 0.406 - x * 0.914, (4.5 + x * 0.5 - p.y) * 0.894);
+        if (inside < 0.0) discard;
+        color.rgb = inside < 1.3 ? vec3(0.07, 0.04, 0.04) : p.x < 0.0 ? mix(c, vec3(1.0), 0.18) : c * 0.74;
     } else if (kind == 12 || kind == 13) { // somebody else, or a place, 8 x 8 pixels
         vec2 p = abs(floor(q) + 0.5);
         float d = kind == 12 ? length(p) : p.x + p.y;
