@@ -10,3 +10,7 @@ The menu at the squares of the lobby: a big turning city, five tabs, how hard, h
 - `text_26_*.fsh` are the game's own files with one line where our part goes in. A new Minecraft version needs its own.
 - The letters in `letters.py` are drawn by us in the style of the game: lines of one pixel and a shadow, and tiny capitals for names and buttons. The shader snaps them to whole pixels of the screen.
 - Games that skip our shaders (Iris with shaders on) get the older page from `tools/menus`.
+
+The pictures with the secret pixel are 256 x 256 here. `tools/build.py` makes them as small as what is in them (`smaller_marks` in `pack_small.py`), because the game
+reads and keeps each one once for every letter. So in the shaders read them only with `menuTexel(place in the 256 x 256)`, never with `texelFetch(Sampler0, ...)`.
+`text.vsh` (`weapons/tools` in BoomCity) finds where the picture is in the texture and how big, and hands that on in `menuBox`.

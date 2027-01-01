@@ -1,5 +1,5 @@
 // ===== CITY MENU: the menu at the squares of the lobby. Made by tools/citymenu/make.py in BoomCity-pack, change it there (menu.glsl) =====
-// A picture of 256 x 256 with a secret pixel in its last corner is not drawn as a picture. This draws it, in every frame again.
+// A picture with a secret pixel in its last corner is not drawn as a picture. This draws it, in every frame again.
 // Next to that pixel stand what it is, which city or button, how many people, and how wide it is on the page.
 // The colour of the text is no colour. It says what happened last, see CityPage.java in BoomVoxels:
 //   red + 240 * (blue / 16) = when, in ticks of the world modulo 2400.   green = city + 5 * city before, + 25 for the small pictures
@@ -13,13 +13,24 @@ vec3 menuHex(int c) { return vec3(float((c >> 16) & 255), float((c >> 8) & 255),
 float menuOut(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - p * p * p; }
 float menuBack(float p) { p = 1.0 - clamp(p, 0.0, 1.0); return 1.0 - 2.4 * p * p * p + 1.4 * p * p; }
 bool menuIn(vec2 q, vec2 a, vec2 size) { return all(greaterThanEqual(q, a)) && all(lessThan(q, a + size)); }
+// The pictures are 256 x 256 in pack/, but most of that is empty. tools/pack_small.py makes them smaller in the finished pack: the rows from the top until the last one with
+// something in it, and the last two rows, pixel after pixel in a square of n x n. text.vsh says where that is in the texture. p: the place in the 256 x 256.
+vec4 menuTexel(ivec2 p) {
+    int n = menuBox.z;
+    if (n == 256) return texelFetch(Sampler0, p, 0);
+    int i = p.y * 256 + p.x;
+    if (i >= 65024) i += n * n - 65536;
+    else if (i >= n * n) return vec4(0.0);
+    int y = int((float(i) + 0.5) / float(n));
+    return texelFetch(Sampler0, menuBox.xy + ivec2(i - y * n, y), 0);
+}
 // Letters and signs: size pixels of the texture from its pixel from, with o as the corner on the page and z on the page for one pixel. Both snap to the pixels of the
 // screen, so every line of a letter is equally wide. 1 on a letter, 2 on the shadow of one, which is one pixel to the right and lower, 0 beside it.
 float menuPixels = 1.0; // pixels of the screen for 1 on the page
 float menuSnap(float z) { return max(1.0, floor(z * menuPixels + 0.49)) / menuPixels; }
 bool menuArt(vec2 q, ivec2 from, ivec2 size) {
     ivec2 t = ivec2(floor(q));
-    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && texelFetch(Sampler0, from + t, 0).a > 0.05;
+    return all(greaterThanEqual(t, ivec2(0))) && all(lessThan(t, size)) && menuTexel(from + t).a > 0.05;
 }
 int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
     q = (q - floor(o * menuPixels + 0.49) / menuPixels) / menuSnap(z);
@@ -27,7 +38,7 @@ int menuText(vec2 q, vec2 o, float z, ivec2 from, ivec2 size) {
 }
 // ----- The cities. A picture is no picture but a whole city of 160 x 160 cells, see city.py for what each pixel means. A ray walks through it for every pixel on
 // the screen, in every frame again, so it is sharp in every window and turns as smoothly as the game runs. -----
-ivec4 menuData(int i) { return ivec4(texelFetch(Sampler0, ivec2(i & 255, i >> 8), 0) * 255.0 + 0.5); }
+ivec4 menuData(int i) { return ivec4(menuTexel(ivec2(i & 255, i >> 8)) * 255.0 + 0.5); }
 int menuBrick(ivec3 c) { // the number of the brick in this place, 0 is air
     ivec4 column = menuData(c.z * 40 + c.x);
     if (c.y >= column.b) return 0;
@@ -103,12 +114,12 @@ vec4 menuSee(vec3 o, vec3 d, int city, int start, int high, float wide, inout ve
     }
     vec3 warm = city < 2 ? vec3(1.0, 0.93, 0.80) : city == 2 ? vec3(1.0, 0.80, 0.55) : city == 3 ? vec3(1.0, 0.78, 0.62) : vec3(1.0, 0.74, 0.55);
     vec3 cool = city < 2 ? vec3(0.62, 0.76, 1.0) : city == 2 ? vec3(0.78, 0.70, 0.90) : city == 3 ? vec3(0.58, 0.55, 0.95) : vec3(0.52, 0.42, 0.72);
-    vec3 base = pow(texelFetch(Sampler0, ivec2(colour, 254), 0).rgb, vec3(2.2)), lit = base * (warm * near.z * 2.3 + cool * near.w);
+    vec3 base = pow(menuTexel(ivec2(colour, 254)).rgb, vec3(2.2)), lit = base * (warm * near.z * 2.3 + cool * near.w);
     return vec4(pow(lit / (1.0 + lit * 0.35) * 1.18, vec3(1.0 / 2.2)), 1.0);
 }
 // at: where on the picture, from -1 to 1 in x, y up. step1: how much of that one pixel on the screen is. angle: how far it is turned.
 vec4 menuCityAt(vec2 at, vec2 step1, int city, float angle) {
-    ivec3 head = ivec3(texelFetch(Sampler0, ivec2(0, 254), 0).rgb * 255.0 + 0.5);
+    ivec3 head = ivec3(menuTexel(ivec2(0, 254)).rgb * 255.0 + 0.5);
     int start = head.r + 256 * head.g;
     float cell = city == 0 ? 1.0 : city == 1 ? 1.5 : float(city), aim = city == 0 ? 47.0 : city == 1 ? 26.0 : city == 2 ? 17.0 : city == 3 ? 11.0 : 8.0;
     vec3 eye = vec3(cos(angle) * 312.0, 163.0 + 25.0 / cell, sin(angle) * 312.0), front = normalize(vec3(0.0, aim, 0.0) - eye), right = normalize(vec3(-front.z, 0.0, front.x)), up = cross(right, front);
@@ -165,13 +176,14 @@ vec2 menuFrom(int what) { // the middle of what was clicked
 //SKILLS
 bool menuDraw(out vec4 color) {
     color = vec4(0.0);
-    if (textureSize(Sampler0, 0) != ivec2(256) || ivec4(round(texelFetch(Sampler0, ivec2(255), 0) * 255.0)) != ivec4(78, 29, 176, 255)) return false;
-    ivec3 what = ivec3(round(texelFetch(Sampler0, ivec2(254, 255), 0).rgb * 255.0));
-    ivec3 wide = ivec3(round(texelFetch(Sampler0, ivec2(253, 255), 0).rgb * 255.0));
+    if (menuBox.z == 0) return false;
+    vec2 all1 = (0.01 + (texCoord0 * 256.0 - vec2(menuBox.xy) - 0.01) / (float(menuBox.z) - 0.02) * 255.98) / 256.0;    // from 0 to 1 on the picture. The game leaves out 0.01 pixels at every edge
+    ivec3 what = ivec3(round(menuTexel(ivec2(254, 255)).rgb * 255.0));
+    ivec3 wide = ivec3(round(menuTexel(ivec2(253, 255)).rgb * 255.0));
     ivec3 data = ivec3(round(vertexColor.rgb * 255.0));
-    vec2 texel = texCoord0 * 256.0, step1 = fwidth(texel);
+    vec2 texel = all1 * 256.0, step1 = fwidth(texel);
     float unit = float(wide.r + 256 * wide.g);
-    vec2 q = texCoord0 * unit;
+    vec2 q = all1 * unit;
     menuPixels = floor(256.0 / step1.x + 0.5) / unit; // the picture is a whole number of pixels wide. Without this step it would differ a tiny bit from pixel to pixel
     int ink;
     float ticks = GameTime * 24000.0, age = mod(ticks - float(data.r + 240 * (data.b >> 4)), 2400.0);
@@ -181,8 +193,8 @@ bool menuDraw(out vec4 color) {
     bool small = data.g >= 25, opens = clicked == 15;
     float e = old == sel ? 1.0 : 1.0 - exp(-s * 16.0);
     vec3 tint = mix(menuCity(old), menuCity(sel), old == sel ? 1.0 : smoothstep(0.0, 0.4, s));
-    if (what.r >= 60) return skillDraw(texCoord0, unit, what, wide, step1, data, s, t, color); // the skill tree, see tools/skills
-    if (what.r >= 40) return shopDraw(texCoord0, unit, what, wide, step1, data.g, clicked, s, t, color); // the weapons, quests and store, see tools/shop
+    if (what.r >= 60) return skillDraw(all1, unit, what, wide, step1, data, s, t, color); // the skill tree, see tools/skills
+    if (what.r >= 40) return shopDraw(all1, unit, what, wide, step1, data.g, clicked, s, t, color); // the weapons, quests and store, see tools/shop
     if (what.r >= 20) return logDraw(q, what, wide, data.g, clicked, s, t, color); // the changelog, see tools/changelog
     // Everything on the page comes a little later than the page.
     float come = 1.0;

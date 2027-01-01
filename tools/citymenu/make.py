@@ -79,7 +79,7 @@ def shaders():
         s=open(f'{HERE}/text_26_{v}.fsh').read(); inc='#moj_import' if v==2 else '#include'
         gate='#if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)\n'
         if v<4: s=s.replace('\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)','\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)\n#define AFFECTED_BY_FOG_AND_LIGHT\n#endif\n#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)',1)
-        a=s.index('void main()'); s=s[:a]+gate+f'{inc} <minecraft:globals.glsl>\n#endif\n'+menu+'\n'+s[a:]
+        a=s.index('void main()'); s=s[:a]+gate+f'{inc} <minecraft:globals.glsl>\n{"" if v==2 else "layout(location = 4) "}flat in ivec3 menuBox;\n#endif\n'+menu+'\n'+s[a:]
         b=s.index('if (color.a < 0.1)'); s=s[:b]+gate.rstrip()+'\n    vec4 drawn;\n    if (mapDraw(drawn) || menuDraw(drawn)) {\n        color = drawn * ColorModulator;\n        if (color.a < 0.004) discard;\n    } else\n#endif\n    '+s[b:]
         d=f'{PACK}/boomlobby_26_{v}/assets/minecraft/shaders/core'; os.makedirs(d,exist_ok=True); open(f'{d}/text.fsh','w').write(s)
         f=f'boomweapons_26_{v}'; have[f'boomlobby_26_{v}']={**have[f],'directory':f'boomlobby_26_{v}'}

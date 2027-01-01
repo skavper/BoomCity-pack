@@ -21,6 +21,16 @@ def sees(files, version):
     return out
 
 
+def whole(a):
+    """A picture that the shader draws, as the shader sees it: the way back from smaller_marks in pack_small.py. Empty is white or black there, which looks the same."""
+    n = a.shape[0]; flat = a.reshape(-1, 4)
+    if a.shape[1] != n or n % 16 or n > 256 or tuple(flat[-1]) != (78, 29, 176, 255) or flat[-2, 3] != n - 1: return a
+    out = np.zeros((65536, 4), 'u1'); tail = min(512, n * n)
+    out[:n * n - tail] = flat[:n * n - tail]; out[65536 - tail:] = flat[n * n - tail:]; out[-2, 3] = 255
+    out[(out == (255, 255, 255, 0)).all(1)] = 0
+    return out.reshape(256, 256, 4)
+
+
 def letters(files, font, pictures):
     """Every letter of a font: its pixels, its size and its place."""
     out = {}
@@ -38,7 +48,9 @@ def letters(files, font, pictures):
         a = px(files[name]); h, w = a.shape[0] // len(rows), a.shape[1] // len(rows[0])
         for y, r in enumerate(rows):
             for x, c in enumerate(r):
-                if c != '\0': out.setdefault(c, (h, w, hashlib.sha1(a[y * h:(y + 1) * h, x * w:(x + 1) * w].tobytes()).digest(), p.get('height', 8), p['ascent']))
+                if c == '\0' or c in out: continue
+                one = whole(np.ascontiguousarray(a[y * h:(y + 1) * h, x * w:(x + 1) * w]))
+                out[c] = (*one.shape[:2], hashlib.sha1(one.tobytes()).digest(), p.get('height', 8), p['ascent'])
     return out
 
 
@@ -67,7 +79,8 @@ def same(old, new):
             if f not in pics: bad.append('gone: ' + f)
         elif a == b: pass
         elif f.endswith('.png'):
-            if px(a).shape != px(b).shape or not (px(a) == px(b)).all(): bad.append(f)
+            one, two = (whole(px(x)) if f in pics else px(x) for x in (a, b))
+            if one.shape != two.shape or not (one == two).all(): bad.append(f)
         elif f.startswith('assets/boom/models/s/'):
             j = json.loads(b); j.pop('textures', 0)
             if j != json.loads(a): bad.append(f)

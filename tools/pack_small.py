@@ -9,6 +9,7 @@ Why: for every kind of file, every folder of assets/ and every overlay, the game
 4. JSON has no spaces, and PNG files are packed better, with exactly the same pixels.
 5. What a new thing costs: every letter with a picture ("provider" in a font) reads its whole picture again, and the game keeps it in memory.
    So no second letter with the same picture, height and place, and no copies of big pictures for every size of window when one will do.
+   The pictures that the shader draws may be 256 x 256 in pack/: here they get as small as what is in them (smaller_marks).
    Ten small pictures are slower than one sheet, and a file costs time for its name alone.
 """
 import collections, hashlib, io, json, re
@@ -83,6 +84,40 @@ def one_overlay(files):
 def texture(name):
     space, path = name.split(':', 1) if ':' in name else ('minecraft', name)
     return f'assets/{space}/textures/{path}'
+
+
+MARK = (78, 29, 176, 255)
+
+
+def smaller_marks(files):
+    """The pictures that the shader draws (tools/citymenu/menu.glsl) are 256 x 256 with a secret pixel in the last corner, and mostly empty. The game reads
+    each one again for every letter that has it, so here they get as small as what is in them: everything until the last row with something in it, and the last two
+    rows, in a square of n x n. The alpha of the pixel beside the secret one says n - 1. menuTexel in the shader finds every pixel again."""
+    fonts = [json.loads(b) for f, b in files.items() if f.split('/')[2:3] == ['font'] and f.endswith('.json')]
+    shared = {texture(p['file']) for j in fonts for p in j['providers'] if p['type'] == 'bitmap' and (len(p['chars']) > 1 or len(p['chars'][0]) > 1)}
+    for f, b in files.items():
+        if '/textures/font/' not in f or not f.endswith('.png') or f in shared: continue
+        im = Image.open(io.BytesIO(b))
+        if im.size != (256, 256): continue
+        px = np.asarray(im.convert('RGBA')); new = shrink(px)
+        if new is not None: files[f] = save(new)
+    return files
+
+
+def shrink(px):
+    """The smaller picture, or None when it has to stay as it is."""
+    flat = px.reshape(-1, 4)
+    if tuple(flat[-1]) != MARK or flat[-2, 3] != 255: return None
+    faint = (flat[:, :3] == 255).all(1) & (flat[:, 3] > 0) & (flat[:, 3] < 30)
+    if faint.any(): return None                             # for games without our shaders too, like the first button of the menu
+    there = np.flatnonzero(flat.any(1) & ~(flat == (255, 255, 255, 0)).all(1)); head, tail = there[there < 65024], there[there >= 65024]
+    head = (head[-1] // 256 + 1) * 256 + 1024 if len(head) else 0         # with four empty rows, so nobody who looks a bit below a word sees the last rows
+    tail = 65536 - tail[0]; tail = 512 if tail > 256 else 256 if tail > 4 else 4
+    n = -(-int(np.ceil(np.sqrt(head + tail))) // 16) * 16
+    if n >= 256: return None
+    out = np.zeros((n * n, 4), 'u1'); head = min(head, 65024); out[:head] = flat[:head]; out[n * n - tail:] = flat[65536 - tail:]; out[-2, 3] = n - 1
+    assert not any(tuple(out[(k - 1) * n + k - 1]) == MARK for k in range(16, n, 16)), 'a pixel looks like the secret one'
+    return out.reshape(n, n, 4)
 
 
 def join_fonts(files):
@@ -199,5 +234,5 @@ def tidy(item):
 
 
 def small(files):
-    files = short_pieces(join_fonts(one_overlay(dict(files))))
+    files = short_pieces(join_fonts(smaller_marks(one_overlay(dict(files)))))
     with ProcessPoolExecutor() as pool: return dict(pool.map(tidy, files.items(), chunksize=64))

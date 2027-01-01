@@ -25,6 +25,27 @@ layout(location = 1) out float cylindricalVertexDistance;
 layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out vec2 texCoord0;
 
+#ifndef AFFECTED_BY_FOG_AND_LIGHT
+// ===== DRAWN PICTURES: the pages of BoomVoxels that text.fsh draws (tools/citymenu in BoomCity-pack) =====
+// Such a picture has a secret pixel in its last corner, and the alpha of the one beside it says how big it is: that + 1, a whole number of 16s. tools/pack_small.py
+// makes them as small as it can, so they can be anywhere in the texture of the font. This tells text.fsh where: x, y and how big, or 0 when it is another picture.
+uniform sampler2D Sampler0;
+layout(location = 4) flat out ivec3 menuBox;
+
+ivec3 findMenu() {
+    if (textureSize(Sampler0, 0) != ivec2(256)) return ivec3(0);
+    vec2 at = UV0 * 256.0;                                    // 0.01 inside of the picture, so that tells which corner this is
+    ivec2 far = ivec2(step(0.5, fract(at))), edge = ivec2(round(at));
+    for (int n = 16; n <= 256; n += 16) {
+        ivec2 from = edge - far * n;
+        if (any(lessThan(from, ivec2(0))) || any(greaterThan(from + n, ivec2(256)))) continue;
+        if (ivec4(round(texelFetch(Sampler0, from + n - 1, 0) * 255.0)) == ivec4(78, 29, 176, 255)
+                && int(round(texelFetch(Sampler0, from + ivec2(n - 2, n - 1), 0).a * 255.0)) == n - 1) return ivec3(from, n);
+    }
+    return ivec3(0);
+}
+#endif
+
 // ===== SCREEN LIST: everything on the server that is moved to its own place on the screen =====
 // Text in the action bar with one of these EXACT colours is moved. Nothing else on the server may use these colours.
 // x is then counted from that edge of the screen. The height is not changed: the glyph's ascent in the font sets it.
@@ -330,6 +351,7 @@ void main() {
     vec2 uv = UV0;
     vec4 textColor = Color;
 #ifndef AFFECTED_BY_FOG_AND_LIGHT
+    menuBox = findMenu();
     if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
         ivec3 c = ivec3(round(Color.rgb * 255.0));
         if (c.rg == ivec2(253, 254) && c.b >= 240 && c.b <= 248) {
