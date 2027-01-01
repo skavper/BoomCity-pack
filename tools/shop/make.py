@@ -2,12 +2,12 @@
 The shader part is shop.glsl here. After a change there run tools/citymenu/make.py, which puts it in text.fsh. The things that turn come from gear.py."""
 import json,os,re,shutil,sys
 from PIL import Image,ImageDraw
-HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; sys.path.insert(0,f'{HERE}/../citymenu')
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; sys.path[:0]=[f'{HERE}/../citymenu',f'{HERE}/../skills']
 from letters import PIXEL,TINY
-import make
+import make,pieces
 from make import DROP,mark,new,tiny
 A=f'{ROOT}/pack/assets/boomlobby'; FONT,TEX=f'{A}/font/shop',f'{A}/textures/font/shop'; REPO=sys.argv[1] if len(sys.argv)>1 else f'{ROOT}/../boomcity'
-make.KINDS.update(shop=40,shoptab=41,box=42,city=43,stat=44,button=45,part=46,quest=47,item=48,start=49,gear=50,gauge=51)
+make.KINDS.update(shop=40,shoptab=41,box=42,city=43,stat=44,button=45,part=46,quest=47,item=48,start=49,gear=50,gauge=51,**pieces.KINDS)
 W,H=400,179
 # How much bigger than 1, and how big a window has to be for it, in interface pixels. The first one is for windows that are nearly square. It is
 # 300 wide, because the game takes no clicks closer to the edge of the window than 10. SHOP_SIZES in text.vsh has the
@@ -153,10 +153,12 @@ def main():
             for j,(dx,dy,u) in enumerate(((46,26,36),(33,22,26),(60,31,26),(46,20,24),(28,32,24),(64,32,24))): add(f'pic_{g}_{i}_{j}',None,x+dx-u/2,y+dy-u/2,u,3,f'gear_{g}')
     add('city_wide',sized(mark(new(),'city',unit=283),281,62),110,111,283,1); add('jet_wide',None,110,111,283,3,'gear_jet'); button('get_wide',118,152,86,17)
     add('city_all',sized(mark(new(),'city',unit=283),281,127),110,46,283,1); add('jet_all',None,110,46,283,3,'gear_jet'); button('get_all',118,149,104,19)
-    im=flat(46,24,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,24,1); add('news',flat(14,24,news),5,2,24,1)      # both have as much air below them, because of check()
+    pieces.add(add,REPO,new,TINY,mark,sized,button,flat,words,hx)
+    im=flat(46,24,fit); words(im,'Resize',10,3,hx('1e1e1f')); add('fit',im,22,2,24,1); add('sfit',im,40,32,24,3,'fit'); add('news',flat(14,24,news),5,2,24,1)      # both have as much air below them, because of check()
     im=new(); w=tiny(im,'BoomCity'); tiny(im,'Weapons, quests, store',0,8); tiny(im,'Open',0,16); im.putalpha(im.getchannel('A').point(lambda v:v and 20))      # so faint that a game without our shaders leaves the words out (it skips everything below a tenth)
     pictures['start']=sized(mark(im,'start',unit=304,b=w),300,46)
     im=flat(140,26,lambda r:[r(*p,hx(c)) for *p,c in((0,0,140,26,'1e1e1f'),(1,1,138,24,'639d52'),(1,22,138,3,'1d4d13'),(2,2,136,20,'3c8527'))],1); pictures['start_none']=words(im,'Open',51,7,hx('ffffff'),1,2)
+    pieces.dark(FONT,TEX,new,mark)
     for n in {'start','start_none',*(t[1] for t in todo)}: pictures[n].save(f'{TEX}/{n}.png',optimize=True)
     sizes={}
     for size,(k,*_,old) in SIZES.items():
