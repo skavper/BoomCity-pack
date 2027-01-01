@@ -4,10 +4,14 @@ Why: for every kind of file, every folder of assets/ and every overlay, the game
 9 folders and 4 overlays that was more than half of the loading time. So here:
 1. The overlays of one Minecraft version become one, and files that are the same in all of them go in assets/ once.
 2. Pictures of fonts with the same size and the same place on the line are joined into one big picture.
-3. build.py puts the voxel pieces, which are most of the files, in a zip of their own, and the menus, which are half of the download.
+3. build.py puts the voxel pieces, which are most of the files, in a zip of their own. The plain menus are another one. They are more than half of the
+   download, but only for games that skip our shaders, so nobody else gets them.
 4. JSON has no spaces, and PNG files are packed better, with exactly the same pixels.
+5. What a new thing costs: every letter with a picture ("provider" in a font) reads its whole picture again, and the game keeps it in memory.
+   So no second letter with the same picture, height and place, and no copies of big pictures for every size of window when one will do.
+   Ten small pictures are slower than one sheet, and a file costs time for its name alone.
 """
-import collections, hashlib, io, json
+import collections, hashlib, io, json, re
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
@@ -137,16 +141,35 @@ def join_fonts(files):
     return files
 
 
-def only_for(files, folder):
-    """The fonts in this folder, and the pictures that no other font uses. They can go in a zip of their own."""
-    mine, others = set(), set()
-    for f, b in files.items():
-        if '/font/' not in f or not f.endswith('.json'): continue
-        used = {texture(p['file']) for p in json.loads(b)['providers'] if p['type'] == 'bitmap'}
-        (mine if f.startswith(folder) else others).update(used)
+def plain_menus(files):
+    """Splits off the fonts of tools/menus with the pictures that only they have. Everybody needs hit, shift and the button for the size of the
+    window (fit), so those stay. That button is in the same fonts: the game puts two halves of a font from two packs together again."""
+    menus, rest = {}, dict(files)
+    for f in files:
+        if not re.fullmatch(r'assets/boomcity/font/menus/[a-z]/\w+\.json', f): continue
+        j = json.loads(files[f]); own = [p for p in j['providers'] if p.get('file', '').endswith('/fit.png')]; other = [p for p in j['providers'] if p not in own]
+        del rest[f]
+        if own: rest[f] = json.dumps({'providers': own}).encode()
+        if other: menus[f] = json.dumps({'providers': other}).encode()
+    used = lambda some: {texture(p['file']) for f, b in some.items() if '/font/' in f and f.endswith('.json') for p in json.loads(b)['providers'] if p['type'] == 'bitmap'}
     # A version with its own copy of a picture keeps the game's order only when both are in the same zip.
     over = {f.split('/', 1)[1] for f in files if not f.startswith('assets/') and '/' in f}
-    return {f: b for f, b in files.items() if (f.startswith(folder) or f in mine - others and '/textures/font/' in f) and f not in over}
+    for f in used(menus) - used(rest) - over:
+        if f in rest and '/textures/font/' in f: menus[f] = rest.pop(f)
+    return menus, rest
+
+
+def font_pixels(files):
+    """How many pixels the game unpacks for the fonts: every provider reads its whole picture again."""
+    n, size = 0, {}
+    for f, b in files.items():
+        if f.split('/')[2:3] != ['font'] or not f.endswith('.json'): continue
+        for p in json.loads(b)['providers']:
+            t = texture(p['file']) if p['type'] == 'bitmap' else None
+            if t in files:
+                if t not in size: size[t] = np.prod(Image.open(io.BytesIO(files[t])).size)
+                n += int(size[t])
+    return n
 
 
 SIDES = ('down', 'up', 'north', 'south', 'east', 'west', 'particle')

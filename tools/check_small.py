@@ -83,13 +83,15 @@ def main():
     for d, _, names in os.walk(os.path.join(root, 'pack')):
         for n in names: old[os.path.relpath(os.path.join(d, n), os.path.join(root, 'pack')).replace(os.sep, '/')] = open(os.path.join(d, n), 'rb').read()
     zips = [{n: z.read(n) for n in z.namelist()} for z in (zipfile.ZipFile(os.path.join(root, f'BoomCity-{n}.zip')) for n in ('pack', 'voxels', 'menus'))]
-    twice = collections.Counter(n for z in zips for n in z if n != 'pack.mcmeta')
+    half = {n for n in zips[2] if n in zips[0] and n.startswith('assets/boomcity/font/menus/')}       # the game puts the halves of a font together
+    twice = collections.Counter(n for z in zips for n in z if n != 'pack.mcmeta' and n not in half)
     if max(twice.values()) > 1: sys.exit('A file is in two zips: ' + twice.most_common(1)[0][0])
     edges = {json.loads(old['pack.mcmeta'])['pack']['min_format'], 999} | {v for e in json.loads(old['pack.mcmeta'])['overlays']['entries'] for v in (e['min_format'], e['max_format'], e['max_format'] + 1)}
     wrong = 0
     for v in sorted(edges):
         new = {}
         for z in zips: new.update(sees(z, v))
+        for n in half: new[n] = json.dumps({'providers': json.loads(zips[2][n])['providers'] + json.loads(zips[0][n])['providers']})
         bad = same(sees(old, v), new); wrong += len(bad)
         print('pack format', v, 'is the same' if not bad else f'has {len(bad)} differences: {bad[:5]}')
     sys.exit(bool(wrong))

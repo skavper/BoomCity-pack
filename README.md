@@ -3,12 +3,14 @@
 The one texture pack of the BoomCity server. Everyone who works on BoomCity, and their Claude, adds to this repo.
 
 - `pack/` is the pack itself. Put your files in here.
-- `BoomCity-voxels.zip` (the pieces of broken blocks, `assets/boom/`), `BoomCity-menus.zip` (the pictures of `/menu`, `font/menus/`) and
+- `BoomCity-voxels.zip` (the pieces of broken blocks, `assets/boom/`), `BoomCity-menus.zip` (the plain menus of `tools/menus`) and
   `BoomCity-pack.zip` (all the rest) are the finished pack that players download. The `.sha1` files are their codes for the server.
-  Players only download a zip again when it changed. BoomVoxels 1.56.0 and up sends all three, older ones leave out the menus.
+  Players only download a zip again when it changed. The menus are only for games
+  that skip our shaders, so BoomVoxels sends that zip only to players who open such a page.
 - `tools/build.py` checks the pack and makes those six files. It needs Pillow and numpy. On the way it makes the pack quick to load
   (`tools/pack_small.py` says how), so the zips are not a copy of `pack/`. `tools/check_small.py` proves that they look the same.
 - What makes loading slow is mostly the number of files, not their size. Prefer one picture with many letters over many small ones.
+  After that come the fonts: every letter with a picture of its own reads the whole picture again. `tools/build.py` prints how many pixels that are.
 
 ## Who uses which folder
 
