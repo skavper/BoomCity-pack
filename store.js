@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), S = window.SHOP, fmt = new Intl.Num
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const cart = S.cart; let off;
 const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(off); off = setTimeout(() => $('toast').classList.remove('on'), 2600); };
-const signIn = () => location.href = '/auth/sign-in?redirect=' + encodeURIComponent(location.pathname);
+const signIn = () => location.href = '/auth/sign-in?return_url=' + encodeURIComponent(location.pathname);
 
 function show() {
   const box = $('lines'); box.textContent = ''; let sum = 0, n = 0;
