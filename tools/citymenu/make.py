@@ -55,7 +55,7 @@ def main():
         todo.append((f'city_{i}',mark(Image.open(f'{HERE}/cities/{n}.png').convert('RGBA'),'city',i,unit=200),112,5,200,3))
         todo.append((f'small_{i}',f'city_{i}',8.5+61.25*i,95.5,58,3))
     for l,v in enumerate(levels):
-        im=new(); tiny(im,v['title']); tiny(im,f"{v['win-percent']}% in {v['minutes']} min",0,8); todo.append((f'level_{l}',mark(im,'chip',5,unit=100,b=98),7,149,100,1))
+        im=new(); tiny(im,v['title']); tiny(im,f"{v['win-percent']}% in {v['minutes']} min" if int(v['minutes']) else f"{v['win-percent']}% no time limit",0,8); todo.append((f'level_{l}',mark(im,'chip',5,unit=100,b=98),7,149,100,1))
     for n,(title,line) in{1:('Solo','just you'),2:('Duo','up to 2'),3:('Trio','up to 3'),4:('Squad','up to 4'),5:('Squad','up to 5')}.items():
         im=new(); tiny(im,title); tiny(im,line,0,8); sign(im,MAN,0,16); todo.append((f'party_{n}',mark(im,'chip',6,n,unit=100,b=88),108,149,100,1))
     im=new(); tiny(im,'PLAY'); todo.append(('play',mark(im,'play',7,unit=114,b=112),199,149,114,1)); todo.append(('wave',mark(new(),'wave',unit=320),0,0,320,6))
