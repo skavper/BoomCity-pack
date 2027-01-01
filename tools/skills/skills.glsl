@@ -16,15 +16,15 @@ vec3 skillTint(int b, int which) { // light middle, color, dark edge, glow
 float skillHex(vec2 p, float r) { p = abs(p); return max(p.x, p.x * 0.5 + p.y * 0.8660254) - r * 0.8660254; }
 vec4 skillIcon(vec2 p, int i) { // p in 24 pixels
     ivec2 t = ivec2(floor(p));
-    return any(lessThan(t, ivec2(0))) || any(greaterThan(t, ivec2(23))) ? vec4(0.0) : texelFetch(Sampler0, ivec2(i % 10, i / 10) * 24 + t, 0);
+    return any(lessThan(t, ivec2(0))) || any(greaterThan(t, ivec2(23))) ? vec4(0.0) : menuTexel(ivec2(i % 10, i / 10) * 24 + t);
 }
 // Smooth letters, see smooth.py: how far a point is from the edge of a letter, in pixels of the picture. More than 0 is inside.
 float skillEdge(vec2 q, int part, ivec2 low, ivec2 high) {
     q -= 0.5;
     ivec2 t = ivec2(floor(q));
     vec2 f = q - vec2(t);
-    float a = texelFetch(Sampler0, clamp(t, low, high), 0)[part], b = texelFetch(Sampler0, clamp(t + ivec2(1, 0), low, high), 0)[part];
-    float c = texelFetch(Sampler0, clamp(t + ivec2(0, 1), low, high), 0)[part], d = texelFetch(Sampler0, clamp(t + 1, low, high), 0)[part];
+    float a = menuTexel(clamp(t, low, high))[part], b = menuTexel(clamp(t + ivec2(1, 0), low, high))[part];
+    float c = menuTexel(clamp(t + ivec2(0, 1), low, high))[part], d = menuTexel(clamp(t + 1, low, high))[part];
     return (mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.0 - 128.0) / 32.0;
 }
 // A word with a dark edge, so it can be read on top of an icon. middle: of its capitals. z: how big. one: pixels of the screen for 1 on the page

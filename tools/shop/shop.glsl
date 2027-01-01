@@ -91,7 +91,7 @@ vec4 shopSee(vec3 o, vec3 d, Pose p, float floor1, float round1, vec3 tint, floa
             if (light > 0.0 && shopRay(at + n * 0.02, sun, no, x1, x2)) light = 0.0;
         }
         if (shopHidden) return vec4(shopLight(vec3(0.10, 0.11, 0.14), light * 0.10, open * 0.35, tint * max(dot(n, back), 0.0) * 0.30), 1.0);
-        return vec4(shopLight(texelFetch(Sampler0, ivec2(colour, 254), 0).rgb, light, open, tint * max(dot(n, back), 0.0) * 1.1), 1.0);
+        return vec4(shopLight(menuTexel(ivec2(colour, 254)).rgb, light, open, tint * max(dot(n, back), 0.0) * 1.1), 1.0);
     }
     if (floor1 >= 0.0) return vec4(0.0);
     // The turntable: a round plate of steel with a yellow and black edge.
