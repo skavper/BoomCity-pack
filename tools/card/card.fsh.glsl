@@ -16,7 +16,7 @@ bool cardPaper(vec2 q, bool stub, float t) {
 vec3 cardPrint(vec2 q, float t) {
     vec3 c = vec3(0.953, 0.914, 0.824);
     vec2 i = floor(q);
-    if (q.y > 4.0 && q.y < 17.0 || min(q.x, CARD_W - q.x) < 5.0) c = vec3(0.878, 0.314, 0.227);
+    if (q.y < 17.0 || min(q.x, CARD_W - q.x) < 5.0) c = vec3(0.878, 0.314, 0.227);
     else if (abs(q.x - CARD_S) < 1.0) { if (mod(i.y - 9.0, 5.0) < 3.0 && i.x == CARD_S) c = vec3(0.718, 0.663, 0.533); }
     else if (cardIn(q, vec4(11.0, 22.0, 66.0, 62.0)) > 0.5) c = vec3(0.902, 0.847, 0.722);
     else if (i.y == 55.0 && q.x > 90.0 && q.x < CARD_S - 6.0 && mod(i.x, 2.0) < 1.0) c = vec3(0.718, 0.663, 0.533);
