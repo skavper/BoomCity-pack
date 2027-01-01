@@ -72,7 +72,7 @@ def main():
     print(len(os.listdir(TEX)),'pictures,',sum(os.path.getsize(f'{TEX}/{f}') for f in os.listdir(TEX))//1024,'KB')
 def shaders():
     menu=open(f'{HERE}/menu.glsl').read().replace('//CHANGELOG\n',open(f'{HERE}/../changelog/changelog.glsl').read()).replace('//SHOP\n',open(f'{HERE}/../shop/shop.glsl').read()); m=json.load(open(f'{PACK}/pack.mcmeta')); have={e['directory']:e for e in m['overlays']['entries']}
-    menu=menu.replace('bool menuDraw(',open(f'{HERE}/../map/map.fsh.glsl').read()+'bool menuDraw(',1)
+    menu=menu.replace('bool menuDraw(',open(f'{HERE}/../card/card.fsh.glsl').read()+open(f'{HERE}/../map/map.fsh.glsl').read()+'bool menuDraw(',1)
     for v in(2,3,4):
         s=open(f'{HERE}/text_26_{v}.fsh').read(); inc='#moj_import' if v==2 else '#include'
         gate='#if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_GRAYSCALE) && !defined(IS_SEE_THROUGH)\n'

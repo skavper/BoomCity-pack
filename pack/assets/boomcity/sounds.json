@@ -8,5 +8,20 @@
   "sounds": [
    "boomcity:jackpot"
   ]
+ },
+ "card.gold": {
+  "sounds": [
+   "boomcity:card/gold"
+  ]
+ },
+ "card.stars": {
+  "sounds": [
+   "boomcity:card/stars"
+  ]
+ },
+ "card.blast": {
+  "sounds": [
+   "boomcity:card/blast"
+  ]
  }
 }
