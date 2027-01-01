@@ -10,7 +10,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import pbr
 HERE=os.path.dirname(os.path.abspath(__file__)); CITY=os.path.abspath(sys.argv[1] if len(sys.argv)>1 else HERE+'/../../../boomcity')
 ROOT=HERE+'/../../pack/assets/boomhub'; FROM=CITY+'/server/hub/gennie'
 ONLY=set(sys.argv[2:])
-CLIPS=('idle','talk')
+CLIPS=('idle','talk','wave')
 SMALL=.02          # blocks. Movements that nobody sees are left out, so they cost nothing
 FULL=23.9          # a model reaches 24 units each way at most
 def turn(x,y,z):
