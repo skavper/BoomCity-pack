@@ -52,6 +52,10 @@ vec3 ww_turn(vec4 q, vec3 v) {
     return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
 
+vec4 ww_between(vec4 a, vec4 b, float k) {
+    return normalize(mix(a, dot(a, b) < 0.0 ? -b : b, k));
+}
+
 float ww_part(int high, int low) {
     return float(high * 256 + low) / 65535.0 * 2.0 - 1.0;
 }
@@ -93,7 +97,22 @@ void ww_pose(ivec2 sprite, ivec3 clip, int bone, float seconds, out vec3 p, out 
     f -= float(i);
     p = mix(p, p2, f);
     s = mix(s, s2, f);
-    q = normalize(mix(q, dot(q, q2) < 0.0 ? -q2 : q2, f));
+    q = ww_between(q, q2, f);
+}
+
+// The time since a start that is only known up to the next "again" ticks. A bit too early counts as the first moment.
+float ww_since(float now, int start, float again, float early) {
+    float t = mod(now - float(start), again);
+    return t > again - early ? 0.0 : t;
+}
+
+// How far the launcher is on the way to the eye, 0 to 1. See Aim.java.
+float ww_aim(float now, int aim) {
+    if (aim < 2) {
+        return float(aim);
+    }
+    float k = smoothstep(0.0, 5.0, ww_since(now, (aim - 2) % 12, 12.0, 3.0));
+    return aim < 14 ? k : 1.0 - k;
 }
 
 void main() {
@@ -140,24 +159,34 @@ void main() {
         }
 
         ivec3 told = ivec3(round(Color.rgb * 255.0));
-        int clip = told.r / 16;
-        int since = (told.r % 16) * 256 + told.g;
-        int extra = told.b;
-        bool aims = !arm && (flags & 2) == 0 && (extra & 128) != 0;    // right click is held, so nothing sways or walks
-        extra = aims ? extra - 128 : extra;
+        int code = told.r * 65536 + told.g * 256 + told.b;
+        int clip = code >> 20;
+        int extra = 0;
         float now = GameTime * 24000.0;
-        float t = mod(now - float(since), 3000.0);
-        t = t > 2900.0 ? 0.0 : t / 20.0;
+        float t, aim = 0.0;
         bool world = (flags & 2) != 0;
-        if (arm) {          // the colour is a pixel of the skin (5, 6 and 5 bits) and a shorter start time
+        vec3 skin = vec3(1.0);
+        if (world) {
+            extra = told.b;
+            t = ww_since(now, code >> 8 & 4095, 3000.0, 100.0);
+        } else if (arm) {   // a pixel of the skin with 23, 25 and 23 steps, and 1250 numbers for the rest. See RpgLook.java
             clip = c[3].r >> 4;
-            extra = 0;
-            aims = (told.g & 32) != 0;      // the last bit of green, nobody sees that in the skin
-            t = mod(now - float(told.b), 250.0);
-            t = t > 240.0 ? 0.0 : t / 20.0;
+            int rest = code % 1250, pixel = code / 1250;
+            skin = vec3(pixel % 23, pixel / 23 % 25, pixel / 575) / vec3(22.0, 24.0, 22.0);
+            int again = clip == 7 ? 96 : 40;
+            int state = rest / again;
+            aim = ww_aim(now, clip == 7 && state > 0 ? state + 13 : state);
+            t = ww_since(now, rest % again, float(again), 4.0);
+        } else {
+            int rest = code & 1048575;
+            t = ww_since(now, rest % 250, 250.0, 10.0);
+            aim = ww_aim(now, rest / 250 % 26);
+            int rounds = rest / 6500;
+            extra = (rounds % 32) * 4 + rounds / 32 * 2 + (rounds % 32 > 0 ? 1 : 0);
         }
+        t /= 20.0;
         ivec3 info = ivec3(0);
-        if (clip < 11 && world == (clip >= 8)) {
+        if (clip < 12 && world == (clip >= 8)) {
             info = ww_clip(sprite, clip);
         }
         if (info.y == 0) {
@@ -169,6 +198,9 @@ void main() {
             bone = info.z - 2 + (c[3].r >> 3 & 1);      // the arms are the last two parts
         } else if (!world && (flags & 32) != 0 && extra >> 2 <= c[7].g) {
             local = vec3(0.0);                          // this round is gone
+        }
+        if (!arm && (flags & 64) != 0 && aim > 0.6) {
+            local = vec3(0.0);                          // the glass of a sight, so that the player can look through
         }
         if (!arm && !world && c[7].b > 0) {             // a drum turns by one place for each round
             float a = float(extra >> 2) * 6.2831853 / float(c[7].b);
@@ -184,6 +216,15 @@ void main() {
         vec3 p, s;
         vec4 q;
         ww_pose(sprite, info, bone, t, p, q, s);
+        if (!world && clip == 6 && aim > 0.0) {    // at the eye it only kicks half as far, or the sight jumps over the target
+            vec3 p1, s1;
+            vec4 q1;
+            ww_pose(sprite, ww_clip(sprite, 0), bone, 0.0, p1, q1, s1);
+            if (s.x > 0.0 && s1.x > 0.0) {
+                p = mix(p, p1, 0.5 * aim);
+                q = ww_between(q, q1, 0.5 * aim);
+            }
+        }
         if (world && clip == 0) {
             s = vec3(0.0);
         }
@@ -202,14 +243,29 @@ void main() {
             normal = r * facing;
         } else {
             // The RPG always sways a little, also during the other animations. So there is no jump between them.
-            ww_pose(sprite, ww_clip(sprite, 1), 0, aims ? 0.0 : mod(now, 60.0) / 20.0, p, q, s);
+            // The closer to the eye, the less.
+            ivec3 still = ww_clip(sprite, 1);
+            vec3 p2;
+            vec4 q2;
+            ww_pose(sprite, still, 0, mod(now, 60.0) / 20.0, p, q, s);
+            ww_pose(sprite, still, 0, 0.0, p2, q2, s);
+            p = mix(p, p2, aim);
+            q = ww_between(q, q2, aim);
             v = p + ww_turn(q, v - vec3(0.000, 10.000, 9.000));
             facing = ww_turn(q, facing);
+            if (aim > 0.0) {        // up to the eye: on top of every other pose, so he can also shoot on the way. See aim() in smooth.py
+                ivec3 way = ww_clip(sprite, 11);
+                int part = arm ? 1 + (c[3].r >> 3 & 1) : 0;
+                ww_pose(sprite, way, part, 0.0, p2, q2, s);
+                ww_pose(sprite, way, part, aim / float(30), p, q, s);
+                v = p + ww_turn(q, (v - p2) * s);
+                facing = ww_turn(q, facing);
+            }
             vec3 hand = seen - WW_DOT;
             // Minecraft dips the hand at each click, far below where walking moves it. Not with this one.
             hand.y = hand.y < -0.1 ? -0.1 * (1.0 - smoothstep(0.1, 0.2, -hand.y)) : hand.y;
             // Walking moves the hand a little. Some games, such as LabyMod, can hold everything far to the side: that is left out.
-            hand *= aims ? 0.0 : 1.0 - smoothstep(0.15, 0.3, length(hand));
+            hand *= (1.0 - aim) * (1.0 - smoothstep(0.15, 0.3, length(hand)));
             seen = WW_HAND * v + WW_HAND_AT + hand;
             normal = transpose(mat3(ModelViewMat)) * normalize(WW_HAND * facing);
         }
@@ -220,7 +276,7 @@ void main() {
         uv = (vec2(sprite) + place) / size;
         color = vec4(1.0, 1.0, 1.0, Color.a);
         if (arm) {
-            color.rgb = vec3(told.r / 8, (told.r % 8) * 4 + told.g / 64, told.g % 32) / 31.0;
+            color.rgb = skin;
         }
         bright = (flags & 8) != 0;
     }
