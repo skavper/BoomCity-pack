@@ -564,16 +564,7 @@ def hammer():
         return 'W' if v <= -6 else '1' if v <= 0 else '2' if v <= 4 else '3'
     h = diag([6]+[7]*21+[6], lambda u, v: head(u, v))
     i.add(flip(h), 5, 1)
-    return i.add(grid('''
-yyyyyyyy
-yssSSSto
-ysSSSSto
-ysSSSSto
-ysSSSSto
-.ySSSto.
-..ySto..
-...oo...
-'''), 14, 14)
+    return i.add(UP, 16, 15)
 
 @icon
 def boost():
@@ -754,4 +745,55 @@ def main():
         bb = im.getbbox()
         if bb[0] > 2 or bb[1] > 2 or bb[2] < 22 or bb[3] < 22: print(n, 'small', bb)
         im.save(os.path.join(OUT, n+'.png'))
+@icon
+def strike():
+    i = Icon()
+    i.add(grid('''
+WW.................
+W12.......WWW......
+W122222222111SS....
+WWWWWWWWWWWWWWSSS2.
+.22222222222222SS13
+...333322222233333.
+......33222........
+.......1222........
+......1223.........
+......122..........
+......13...........
+'''), 2, 1)
+    for x, y in ((15, 12), (8, 15), (2, 12)):
+        i.add(grid('''
+Y.Y
+333
+r11
+r11
+.r.
+'''), x, y)
+    return i
+
+@icon
+def body():
+    i = Icon()
+    i.add(grid('''
+..WWW..........111..
+.WWWW1........W1112.
+WWW11W1......W111122
+WW111W111..W11111222
+WW112W11111111122233
+.1123W11111111122.33
+..33.W1111SS1112..3.
+.....W111SsSS112....
+.....W11SssSS212....
+.....W11SSSSt212....
+.....1111SSt1122....
+.....11111t11122....
+.....33333333333....
+.....WW11111122.....
+.....WW11111122.....
+.....3333333333.....
+......W1111122......
+......1111222.......
+'''), 2, 3)
+    return i
+
 if __name__ == '__main__': main()
