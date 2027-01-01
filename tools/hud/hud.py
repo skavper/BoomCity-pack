@@ -4,7 +4,7 @@ python3 tools/hud/hud.py ../boomcity      (needs Pillow), then python3 tools/bui
 It writes font/hud/ and textures/font/hud/v2/ in pack/assets/boomcity, and hud.txt in the plugin BoomVoxels: how wide every
 picture and letter is. Hud.java there puts it all together. Change both together.
 
-Fonts   hud/r1 r2 r3        the three lines at the top: boxes, icons and Minecraft's own letters
+Fonts   hud/r1 to r5        the lines at the top: boxes, icons and Minecraft's own letters. A box of a building or a goal covers two of them
         hud/n0 to n7        the party list, one for each row: the box and the name
         hud/m0 to m7        the money in that row
         hud/s1 s2 s3        the three boxes for operators
@@ -271,7 +271,7 @@ def main():
     def line(up):               # up = how far the top of the box is over the line that letters stand on
         return boxes("line", BOX, up) + [pic("icon_" + n, chr(0xE020 + i), 12, up - 1) for i, n in enumerate(ICONS)] + [ascii_at(up - 4)]
 
-    for r in range(3):
+    for r in range(5):
         font(f"r{r + 1}", line(FIRST + 7 - TOP - STEP * r))
     for r in range(3):
         font(f"s{r + 1}", line(FIRST + 7 - TOP - STEP * r + RIGHT))
