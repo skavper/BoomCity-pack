@@ -13,7 +13,7 @@ Fonts   hud/r1 to r5        the lines at the top: boxes, icons and Minecraft's o
         hud/c2 c3 c4        the money in it
         hud/d2 d3 d4        the ID in it, in tiny letters
         hud/head            the pixels of the heads
-        hud/level           the level bar at the bottom, and hud/level_high the same one above the hotbar of the lobby
+        hud/level           the level bar at the bottom. hud/level_high is for the lobby and shows nothing: the level is in the hotbar there (tools/lobbybar)
         hud/goal            the arrow over the building that the objective is, in the world
         hud/sign            icons and letters for text in the world
 Everything of the party list is LEFT too low, and the boxes for operators RIGHT. text.vsh (BoomCity, weapons/tools) brings them to
@@ -57,12 +57,11 @@ ICONS = {
     # a clock
     "tick": ["..sssss..", ".swwwwws.", "swwwrwwws", "swwwrwwws", "swwwrrrws", "swwwwwwws", "swwwwwwws", ".swwwwws.", "..sssss.."],
 }
-# The level bar. Everything of it is LEVEL too low and the part that fills FILL, and in the lobby another HIGHER. text.vsh brings it to the bottom.
-LEVEL, FILL, HIGHER = -70000, -80000, -500
+# The level bar. Everything of it is LEVEL too low and the part that fills FILL. text.vsh brings it to the bottom.
+LEVEL, FILL = -70000, -80000
 PANEL, BAR, SHINE = (190, 22), (182, 5), 28
 SHINE_LOW, FLASH_LOW = -2000, -4000      # these two are the same place, but text.vsh has to know them
 BAR_AT = 29                      # the top of the bar is this far over the bottom, exactly like Minecraft's XP bar
-ABOVE = 22                       # and this much higher in the lobby, where our hotbar ends 41 over the bottom
 GOLDS = ["FFF0A8", "FFD95A", "FFC52E", "F0A51C", "C9790F"]
 # The building box. Tiny letters, 5 high: for the rarity tags and the ID.
 TINY = {
@@ -302,11 +301,14 @@ def main():
     save("level_fill", fill())
     save("level_flash", fill(True))
     save("level_shine", shine())
-    for name, more in (("level", 0), ("level_high", ABOVE + HIGHER)):
-        # A glyph at the top of the first boss bar with this ascent is `over` pixels over the bottom, when text.vsh has moved it.
-        up = lambda over: FIRST + 7 + over + more
-        font(name, [pic("level", "\ue000", PANEL[1], up(BAR_AT + 13) + LEVEL), pic("level_flash", "\ue001", BAR[1], up(BAR_AT) + FILL + FLASH_LOW),
-                    pic("level_fill", "\ue002", BAR[1], up(BAR_AT) + FILL), pic("level_shine", "\ue003", BAR[1], up(BAR_AT) + FILL + SHINE_LOW), ascii_at(up(BAR_AT + 10) + LEVEL)])
+    # A glyph at the top of the first boss bar with this ascent is `over` pixels over the bottom, when text.vsh has moved it.
+    up = lambda over: FIRST + 7 + over
+    font("level", [pic("level", "\ue000", PANEL[1], up(BAR_AT + 13) + LEVEL), pic("level_flash", "\ue001", BAR[1], up(BAR_AT) + FILL + FLASH_LOW),
+                   pic("level_fill", "\ue002", BAR[1], up(BAR_AT) + FILL), pic("level_shine", "\ue003", BAR[1], up(BAR_AT) + FILL + SHINE_LOW), ascii_at(up(BAR_AT + 10) + LEVEL)])
+    # BoomVoxels still sends the level in the lobby. Everything in this font is as wide as above, but there is nothing to see.
+    wide = json.loads((ROOT / "tools/boomcity_ui/art/minecraft_widths.json").read_text())
+    font("level_high", [{"type": "space", "advances": {"\ue000": PANEL[0] + 1, "\ue001": BAR[0] + 1, "\ue002": BAR[0] + 1, "\ue003": SHINE + 1,
+                                                       **{chr(c): letter(wide, c) for c in range(33, 127)}}}])
 
     for i, n in enumerate(ICONS):
         table.append(f"icon {n} {icon(ICONS[n], 12).getbbox()[2]}")
