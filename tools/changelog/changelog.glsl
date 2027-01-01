@@ -21,11 +21,9 @@ bool logDraw(vec2 q, ivec3 what, ivec3 wide, int green, int clicked, float s, fl
         bool on = (green & 1) == 1, was = (green & 2) == 2, me = on && clicked == 0;
         float down = floor(menuPress(s, me) * 3.0 + 0.5), e = me ? menuOut(s / 0.25) : 1.0, m = on ? e : was && clicked == 0 ? 1.0 - menuOut(s / 0.25) : 0.0;
         vec2 p = q - 1.0, size = vec2(59.0, 18.0);
-        color = menuButton(p, size, menuHex(on ? 0xD0D1D4 : 0x48494A), menuHex(on ? 0xECEDEE : 0x6D6D6E), menuHex(on ? 0x58585A : 0x313233), down);
+        color = menuButton(p, size, (on ? menuHex(0xD0D1D4) : menuHex(0x48494A)), (on ? menuHex(0xECEDEE) : menuHex(0x6D6D6E)), (on ? menuHex(0x58585A) : menuHex(0x313233)), down);
         float w = float(wide.b) * menuSnap(1.0), x = 29.5 - (w + 8.0) * 0.5;
-        int ink = menuText(p, vec2(x + 8.0, 5.0 + down), 1.0, ivec2(0), ivec2(wide.b, 5));
-        if (ink == 1) color.rgb = on ? LINE : vec3(1.0);
-        else if (ink == 2 && !on) color.rgb = vec3(0.12);
+        ask(p, vec2(x + 8.0, 5.0 + down), 1.0, ivec2(0), ivec2(wide.b, 5), vec4(on ? LINE : vec3(1.0), 1.0), vec4(vec3(0.12), on ? 0.0 : 1.0));
         vec2 o = p - vec2(floor(x), 5.0 + down);
         if (menuIn(o, vec2(0.0), vec2(5.0))) color.rgb = menuIn(o, vec2(1.0), vec2(3.0)) ? logKind(what.g) : LINE;
         if (menuIn(p, vec2(29.5 - 27.5 * m, 13.0 + down), vec2(55.0 * m, 1.0))) color.rgb = logKind(what.g);

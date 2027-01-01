@@ -29,7 +29,12 @@ layout(location = 1) out float cylindricalVertexDistance;
 layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out vec2 texCoord0;
 
-#ifndef AFFECTED_BY_FOG_AND_LIGHT
+// Everything here that moves text is only for the flat screen. Without it the text over the heads of players is built much faster.
+#if !defined(AFFECTED_BY_FOG_AND_LIGHT) && !defined(IS_SEE_THROUGH)
+#define ON_SCREEN
+#endif
+
+#ifdef ON_SCREEN
 // ===== DRAWN PICTURES: the pages of BoomVoxels that text.fsh draws (tools/citymenu in BoomCity-pack) =====
 // Such a picture has a secret pixel in its last corner, and the alpha of the one beside it says how big it is: that + 1, a whole number of 16s. tools/pack_small.py
 // makes them as small as it can, so they can be anywhere in the texture of the font. This tells text.fsh where: x, y and how big, or 0 when it is another picture.
@@ -37,15 +42,18 @@ uniform sampler2D Sampler0;
 layout(location = 4) flat out ivec3 menuBox;
 
 ivec3 findMenu() {
-    if (textureSize(Sampler0, 0) != ivec2(256)) return ivec3(0);
+#ifndef IS_GRAYSCALE
+    ivec2 all = textureSize(Sampler0, 0);
+    if (all != ivec2(256)) return ivec3(0);
     vec2 at = UV0 * 256.0;                                    // 0.01 inside of the picture, so that tells which corner this is
     ivec2 far = ivec2(step(0.5, fract(at))), edge = ivec2(round(at));
-    for (int n = 16; n <= 256; n += 16) {
-        ivec2 from = edge - far * n;
-        if (any(lessThan(from, ivec2(0))) || any(greaterThan(from + n, ivec2(256)))) continue;
-        if (ivec4(round(texelFetch(Sampler0, from + n - 1, 0) * 255.0)) == ivec4(78, 29, 176, 255)
-                && int(round(texelFetch(Sampler0, from + ivec2(n - 2, n - 1), 0).a * 255.0)) == n - 1) return ivec3(from, n);
+    // all.x and not 256: otherwise the graphics card writes this out 16 times, and the game stands still while it does that
+    for (int n = 16; n <= all.x; n += 16) {
+        ivec2 from = edge - far * n, last = from + n - 1;
+        if (min(from.x, from.y) >= 0 && max(last.x, last.y) < 256 && ivec4(round(texelFetch(Sampler0, last, 0) * 255.0)) == ivec4(78, 29, 176, 255)
+                && int(round(texelFetch(Sampler0, last - ivec2(1, 0), 0).a * 255.0)) == n - 1) return ivec3(from, n);
     }
+#endif
     return ivec3(0);
 }
 #endif
@@ -106,7 +114,7 @@ bool isShopHidden(int mark, vec2 window) {
 //           kind: 0 none, 1 up and down, 2 left and right, 3 only the right side of each letter (a strip that gets shorter)
 //           fade: 0 none, 1 in, 2 out
 // The text always ENDS where it is really placed. A wrong clock can never leave it in a wrong place.
-#ifndef AFFECTED_BY_FOG_AND_LIGHT
+#ifdef ON_SCREEN
 const float SMOOTH_LOW = 10000.0;
 const float SMOOTH_BAND = 4096.0;
 const float SMOOTH_CLOCK = 240.0;  // 24000 can be divided by it, so there is no jump when GameTime starts again from 0
@@ -408,7 +416,7 @@ void main() {
     vec3 pos = Position;
     vec2 uv = UV0;
     vec4 textColor = Color;
-#ifndef AFFECTED_BY_FOG_AND_LIGHT
+#ifdef ON_SCREEN
     menuBox = findMenu();
     if (ProjMat[3][3] == 1.0) { // 1.0 = flat screen drawing, not the 3D world
         ivec3 c = ivec3(round(Color.rgb * 255.0));
