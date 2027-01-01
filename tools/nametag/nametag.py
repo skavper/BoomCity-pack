@@ -14,6 +14,14 @@ spec = importlib.util.spec_from_file_location("hud", ROOT / "tools/hud/hud.py")
 hud = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hud)
 
+# What the sellers at the Hub have in the block instead of a level (Hub.java of BoomVoxels): hammers, launchers, bombs, gadgets, vehicles
+ICONS = (
+    "#######..|########.|#######..|...#.....|...#.....|...#.....|...#.....|...#.....|...#.....",
+    "......###|.....####|....####.|.#.####..|.#####...|..###....|.#####...|#..#.....|#........",
+    "......#.#|.....#...|...##..#.|..####...|.######..|.######..|.######..|..####...|.........",
+    ".....##..|....##...|...##....|..#######|.....##..|....##...|...##....|..##.....|..#......",
+    ".........|...####..|########.|...#####.|.........|.#######.|#.#.#.#.#|.#######.|.........",
+)
 HIGH = 23           # 3 + a line of 7 + 3 + a line of 7 + 3
 TOP = 20            # the ascent that puts the top of the box 3 over the first of two lines
 
@@ -37,6 +45,18 @@ def main():
         ch = first[name] + (hud.PIECES.index(int(n[len(name):])) if name != n else 0)
         providers.append({"type": "bitmap", "file": f"{tex}{n}.png", "height": HIGH, "ascent": TOP, "chars": [chr(ch)]})
     providers.append({"type": "bitmap", "file": "boomcity:font/hud/v2/coin.png", "height": 7, "ascent": 7, "chars": ["\ue020"]})
+    # In the middle of both lines. The text with two lines stands one line higher than the box, so the top of an icon is 3 over the first line.
+    icons = Image.new("RGBA", (9 * len(ICONS), 9), (0, 0, 0, 0))
+    for n, icon in enumerate(ICONS):
+        for y, row in enumerate(icon.split("|")):
+            for x, p in enumerate(row):
+                if p == "#":
+                    icons.putpixel((9 * n + x, y), (255, 255, 255, 255))
+        # so that every icon counts as 9 wide
+        if not any(icons.getpixel((9 * n + 8, y))[3] for y in range(9)):
+            icons.putpixel((9 * n + 8, 8), (255, 255, 255, 1))
+    icons.save(pics / "sellers.png")
+    providers.append({"type": "bitmap", "file": tex + "sellers.png", "height": 9, "ascent": 3, "chars": ["".join(chr(0xE030 + n) for n in range(len(ICONS)))]})
     letters = ["".join(chr(r * 16 + c) if 33 <= r * 16 + c <= 126 else "\0" for c in range(16)) for r in range(16)]
     providers.append({"type": "bitmap", "file": "minecraft:font/ascii.png", "height": 8, "ascent": 7, "chars": letters})
     (OUT / "font/hud/tag.json").write_text(json.dumps({"providers": providers}, ensure_ascii=True, separators=(",", ":")) + "\n")
