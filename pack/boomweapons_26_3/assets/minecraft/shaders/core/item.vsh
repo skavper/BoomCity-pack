@@ -108,11 +108,11 @@ float ww_since(float now, int start, float again, float early) {
 
 // How far the launcher is on the way to the eye, 0 to 1. See Aim.java.
 float ww_aim(float now, int aim) {
-    if (aim < 2) {
-        return float(aim);
+    if (aim < 3) {
+        return aim == 1 ? 1.0 : 0.0;
     }
-    float k = smoothstep(0.0, 5.0, ww_since(now, (aim - 2) % 12, 12.0, 3.0));
-    return aim < 14 ? k : 1.0 - k;
+    float k = smoothstep(0.0, 5.0, ww_since(now, (aim - 3) % 20, 20.0, 6.0));
+    return aim < 23 ? k : 1.0 - k;
 }
 
 void main() {
@@ -164,26 +164,27 @@ void main() {
         int extra = 0;
         float now = GameTime * 24000.0;
         float t, aim = 0.0;
+        int state = 0;
         bool world = (flags & 2) != 0;
         vec3 skin = vec3(1.0);
         if (world) {
             extra = told.b;
             t = ww_since(now, code >> 8 & 4095, 3000.0, 100.0);
-        } else if (arm) {   // a pixel of the skin with 23, 25 and 23 steps, and 1250 numbers for the rest. See RpgLook.java
+        } else if (arm) {   // a pixel of the skin with 20 steps for each colour, and 2064 numbers for the rest. See RpgLook.java
             clip = c[3].r >> 4;
-            int rest = code % 1250, pixel = code / 1250;
-            skin = vec3(pixel % 23, pixel / 23 % 25, pixel / 575) / vec3(22.0, 24.0, 22.0);
-            int again = clip == 7 ? 96 : 40;
-            int state = rest / again;
-            aim = ww_aim(now, clip == 7 && state > 0 ? state + 13 : state);
-            t = ww_since(now, rest % again, float(again), 4.0);
+            int rest = code % 2064, pixel = code / 2064;
+            skin = vec3(pixel % 20, pixel / 20 % 20, pixel / 400) / 19.0;
+            int again = clip == 7 ? 96 : 48;
+            state = rest / 48;
+            t = ww_since(now, rest % 48 * (again / 48), float(again), 8.0);
         } else {
             int rest = code & 1048575;
             t = ww_since(now, rest % 250, 250.0, 10.0);
-            aim = ww_aim(now, rest / 250 % 26);
-            int rounds = rest / 6500;
+            state = rest / 250 % 43;
+            int rounds = rest / 10750;
             extra = (rounds % 32) * 4 + rounds / 32 * 2 + (rounds % 32 > 0 ? 1 : 0);
         }
+        aim = ww_aim(now, state);
         t /= 20.0;
         ivec3 info = ivec3(0);
         if (clip < 12 && world == (clip >= 8)) {
@@ -263,7 +264,10 @@ void main() {
             }
             vec3 hand = seen - WW_DOT;
             // Minecraft dips the hand at each click, far below where walking moves it. Not with this one.
-            hand.y = hand.y < -0.1 ? -0.1 * (1.0 - smoothstep(0.1, 0.2, -hand.y)) : hand.y;
+            // On its way back the dip passes the heights of walking, so those count only half, or the launcher would jump for a moment.
+            hand.y = hand.y < 0.0 ? 0.5 * max(hand.y, -0.1) * (1.0 - smoothstep(0.1, 0.15, -hand.y)) : hand.y;
+            // While right is down there is such a dip every 4 ticks.
+            hand *= state == 2 ? 0.2 : 1.0;
             // Walking moves the hand a little. Some games, such as LabyMod, can hold everything far to the side: that is left out.
             hand *= (1.0 - aim) * (1.0 - smoothstep(0.15, 0.3, length(hand)));
             seen = WW_HAND * v + WW_HAND_AT + hand;
