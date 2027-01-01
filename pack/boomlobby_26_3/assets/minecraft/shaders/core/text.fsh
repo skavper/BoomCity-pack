@@ -688,7 +688,13 @@ bool shopDraw(vec2 at1, float unit, ivec3 what, ivec3 wide, vec2 step1, int gree
             if (state == 3 && !shopHidden) thing.rgb = mix(thing.rgb * 0.30, vec3(0.10, 0.11, 0.13), 0.35);
             color.rgb = mix(color.rgb, thing.rgb, thing.a);
         }
-        if (state == 3 && (green & 128) == 0) { // a lock before the level
+        if (state == 3 && (green & 128) != 0) { // a crown before how many it needs
+            ivec2 o = ivec2(floor(p - (size.x < 50.0 ? vec2(7.0, size.y - 12.0) : vec2(6.0))));
+            if (o.x >= 0 && o.x < 9 && o.y >= 0 && o.y < 6) {
+                int k = abs(o.x - 4);
+                if (o.y > 3 ? k < 4 : o.y > 1 || (o.y == 1 ? k != 2 : k == 0 || k == 4)) color.rgb = o.y < 2 ? menuHex(0xFFE58C) : o.y > 4 ? menuHex(0xC98F14) : SHOP_YELLOW;
+            }
+        } else if (state == 3) { // a lock before the level
             vec2 o = floor(p - (size.x < 50.0 ? vec2(4.0, size.y - 13.0) : vec2(6.0)));
             if (menuIn(o, vec2(0.0), vec2(7.0, 8.0))) {
                 bool bow = o.y < 4.0 && o.x >= 1.0 && o.x < 6.0 && (o.y < 1.0 ? o.x >= 2.0 && o.x < 5.0 : o.x == 1.0 || o.x == 5.0);
@@ -851,10 +857,14 @@ bool menuDraw(out vec4 color) {
         color = vec4(c, come);
         return true;
     }
-    if (what.r == 3) { // the words in the box: the prize on the right, houses and blocks
+    if (what.r == 3) { // the words in the box: the prize on the right, and big under it the crowns, houses and blocks
         float m = opens || clicked < 5 ? menuOut((s - (opens ? 0.3 : 0.14)) / 0.3) : 1.0;
         ink = menuText(q, vec2(98.0 - float(wide.b) * menuSnap(1.0), 4.0), 1.0, ivec2(0), ivec2(wide.b, 8));
-        vec3 c = vec3(1.0, 0.88, 0.34);
+        vec3 c = vec3(1.0);
+        if (ink == 0) {
+            ink = menuText(q, vec2(98.0 - float(what.b) * menuSnap(1.5), 19.0), 1.5, ivec2(0, 24), ivec2(what.b, 8));
+            c = vec3(1.0, 0.82, 0.24);
+        }
         if (ink == 0) {
             bool upper = q.y < 25.0;
             ink = menuText(q, vec2(0.0, upper ? 15.0 : 26.0), 1.0, ivec2(0, upper ? 8 : 16), ivec2(98, 8));
