@@ -96,4 +96,18 @@ T=2.12; x=play(T,thump=0,slap=0,swish=-3,rush=-4,tail=-3,whine=-3,hiss=-4,wide=0
 # It takes off, 10 ticks after the start, and flies away over the sea.
 T=8.2; t=sec(T); up=soft((t-.3)/1.2); far=soft((t-3)/5); x=play(T,thump=-4+7*up-9*far,slap=-9+12*up-21*far,swish=-5+3*up-18*far,rush=-6+4*up-14*far,tail=-6+4*up-13*far,whine=0+2*up-20*far,hiss=-4+3*up-24*far,pitch=.94+.08*up-.05*far,wide=0)
 save('leaves',one(x)*(1-soft((t-6)/2.2)),-16,start=.25)
+# ---- for the ride home, see Ride.java: it needs some of its own, and takes door and chase from above
+# It comes: far and dull over the houses, and after two seconds it is over the camera.
+T=3.6; t=sec(T); s=soft(t/2.1); x=play(T,thump=-8+10*s,slap=-16+17*s,swish=-14+13*s,rush=-13+13*s,tail=-7+6*s,whine=-14+11*s,hiss=-18+16*s,pitch=1.05-.06*s,pan=.3*(1-s),wide=.35); save('near',echo(x,.15,-11,1400),-15.5,start=.15)
+# It stands in the air over the one on the rope: the longest rope takes about six seconds.
+T=7.4; t=sec(T); x=play(T,thump=-1,slap=-4,swish=-3,rush=-3,tail=-4,whine=-4,hiss=-3,pan=.15*np.sin(t*.7),wide=.45)
+for c in x: c+=.1*even(cut(noise(len(t)),500,3200))*np.exp(.4*even(cut(noise(len(t)),None,1.6,2)))      # its wind on the ground
+save('hover',echo(x,.12,-12,1500),-16,end=.8)
+# The winch: an electric motor with its gears, and the rope that runs over the wheel. It comes from the helicopter and starts again after 36 ticks.
+T=1.95; t=sec(T); up=np.minimum(1,t/.18); spin=2*np.pi*np.cumsum(.7+.3*up)/R; hum=np.sin(186*spin+.5*np.sin(23*spin))+.6*np.sin(372*spin)+.45*np.sin(558*spin+.6*np.sin(31*spin))+.25*np.sin(1116*spin)
+teeth=((31*spin/2/np.pi)%1); x=.2*hum+.26*even(cut(noise(len(t)),900,4200))*np.exp(-teeth*7)+.07*even(cut(noise(len(t)),2500,7000)); save('winch',x,-19,far=40,start=.06,end=.16)
+# The hook snaps shut around the ring.
+x=np.zeros((1,int(.5*R))); k=x[0]; 
+for a,f,l in((0,(1650,2830,4210,6100),1),(.07,(2240,3710,5480),.75),(.1,(940,1510),.35)): c=click(f,.035)*l; i=int(a*R); k[i:i+len(c)]+=c[:len(k)-i]
+save('clip',x,-20,far=24,start=.001,end=.1)
 open(out+'/sounds.json','w').write(json.dumps(every,separators=(',',':'))+'\n')

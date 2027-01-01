@@ -1,4 +1,5 @@
-"""Turns the models that Gennie made for the Hub into item models and movements.   usage: python3 tools/hub/gennie.py ../boomcity
+"""Turns the models that Gennie made for the Hub into item models and movements.   usage: python3 tools/hub/gennie.py ../boomcity [name ...]
+With names, such as rescue, only those models are made again and the others stay as they are.
 Reads server/hub/gennie/<name>/data.json of BoomCity. Writes pack/assets/boomhub/{items,models/item,textures/item}/gennie/ here, and
 hub_models.json into the resources of voxels there: where each part is at which tick. Actors.java plays that. Both belong together.
 Gennie: 16 units are 1 block, the front is -Z. Every bone that moves is a part of its own, the others belong to the bone that carries them."""
@@ -8,6 +9,7 @@ from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import pbr
 HERE=os.path.dirname(os.path.abspath(__file__)); CITY=os.path.abspath(sys.argv[1] if len(sys.argv)>1 else HERE+'/../../../boomcity')
 ROOT=HERE+'/../../pack/assets/boomhub'; FROM=CITY+'/server/hub/gennie'
+ONLY=set(sys.argv[2:])
 CLIPS=('idle','talk')
 SMALL=.02          # blocks. Movements that nobody sees are left out, so they cost nothing
 FULL=23.9          # a model reaches 24 units each way at most
@@ -43,13 +45,16 @@ def quat(m):
     return np.array([math.copysign(x,m[2,1]-m[1,2]),math.copysign(y,m[0,2]-m[2,0]),math.copysign(z,m[1,0]-m[0,1]),w])
 HALF=np.diag([-1.,1.,-1.])        # the game turns an item in a display around
 f4=lambda v:round(float(v),4)+0.
-for k in('items','models/item','textures/item'): shutil.rmtree(f'{ROOT}/{k}/gennie',ignore_errors=True)
+for k in('items','models/item','textures/item'):
+    for one in ONLY or['']: shutil.rmtree(f'{ROOT}/{k}/gennie/{one}',ignore_errors=True)
 def save(path,data):
     path=f'{ROOT}/{path}'; os.makedirs(os.path.dirname(path),exist_ok=True); open(path,'w').write(json.dumps(data,separators=(',',':')))
-every={}
+OUT=CITY+'/voxels/src/main/resources/hub_models.json'; every=json.load(open(OUT)) if ONLY else {}
 for name in sorted(os.listdir(FROM)) if os.path.isdir(FROM) else []:
     if not os.path.exists(f'{FROM}/{name}/data.json'): continue
-    d=json.load(open(f'{FROM}/{name}/data.json',encoding='utf8')); short=name.removeprefix('hub_'); bones=d['bones']; n=len(bones)
+    d=json.load(open(f'{FROM}/{name}/data.json',encoding='utf8')); short=name.removeprefix('hub_')
+    if ONLY and short not in ONLY: continue
+    bones=d['bones']; n=len(bones)
     strip=(d.get('motion') or {}).get('frames',1); raw=base64.b64decode(d['texture'].split(',',1)[1]); im=Image.open(io.BytesIO(raw)); W,H=im.width,im.height//(strip if im.height%strip==0 and im.height>im.width*strip/2 else 1)
     os.makedirs(f'{ROOT}/textures/item/gennie',exist_ok=True); open(f'{ROOT}/textures/item/gennie/{short}.png','wb').write(raw)
     wide=1
@@ -117,4 +122,4 @@ for name in sorted(os.listdir(FROM)) if os.path.isdir(FROM) else []:
     if os.path.exists(f'{FROM}/{name}/seats.json'):
         every[short]['seats']=[[f4(-q['at'][0]/16),f4(q['at'][1]/16),f4(-q['at'][2]/16),f4(q['turn'])] for q in json.load(open(f'{FROM}/{name}/seats.json'))['seats']]
     print(short,len(d['cubes']),'boxes,',len(parts),'parts,',', '.join(f'{c} {clips[c]["length"]} s: {sum(len(k) for k in m.values())/clips[c]["length"]:.1f} changes a second' for c,m in moves.items()))
-json.dump(every,open(CITY+'/voxels/src/main/resources/hub_models.json','w'),separators=(',',':'))
+every=dict(sorted(every.items())); json.dump(every,open(OUT,'w'),separators=(',',':'))
