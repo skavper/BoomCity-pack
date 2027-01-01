@@ -170,3 +170,26 @@ button:disabled{opacity:.6;cursor:progress}
 .picks button:hover{background:#0d0e14;transform:translateY(-2px)}.picks button[aria-pressed=true]{border-color:#fff;background:#0d0e14}
 .picks img{height:54px;width:100%;object-fit:contain}
 .buy{min-height:60px;margin-top:26px}.info .views{margin-top:30px}
+
+/* the code for who blew up the city */
+#prize{position:fixed;overflow:visible;width:min(480px,100% - 32px);padding:0 30px 32px;text-align:center;border:3px solid transparent;background:radial-gradient(ellipse 80% 260px at 50% 60px,#c62c2ecc,#0000) padding-box,linear-gradient(var(--coal2),var(--coal)) padding-box,var(--edge) border-box;box-shadow:0 0 0 3px var(--ink),0 10px 0 3px var(--ink),0 0 90px #ff3b3060}
+#prize[open]{animation:land .42s cubic-bezier(.2,1.5,.45,1)}
+@keyframes land{from{transform:scale(.5) rotate(-5deg);opacity:0}}
+#prize .x{position:absolute;right:12px;top:12px;z-index:3;width:46px;padding:0;background:#0d0e1490}
+#prize .loot{height:210px;margin:-78px auto 4px;filter:drop-shadow(0 8px 14px #0008)}
+#prize h2{font-size:clamp(32px,8vw,42px);margin-bottom:12px;text-shadow:0 2px 0 #b9b6c2,0 4px 0 #5a5d6c,0 6px 0 var(--ink)}
+#prize p strong{font-size:22px;color:var(--lite)}
+#prize .small{margin-bottom:20px;color:#d8d5de;font-size:15px}
+#prize .btn{width:100%}
+.ticket{display:block;width:100%;margin:20px 0 14px;padding:16px 34px 14px;border:0;cursor:pointer;color:#2a1a05;font:inherit;background:linear-gradient(var(--lite),var(--gold));-webkit-mask:radial-gradient(circle 15px at 0 50%,#0000 98%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 15px at 100% 50%,#0000 98%,#000) 100% 0/51% 100% no-repeat;mask:radial-gradient(circle 15px at 0 50%,#0000 98%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 15px at 100% 50%,#0000 98%,#000) 100% 0/51% 100% no-repeat;border-radius:10px;transition:filter .15s}
+.ticket:hover{filter:brightness(1.08)}
+.ticket b{display:block;font:400 44px/1.05 'Russo One',Rubik,sans-serif;letter-spacing:.04em}
+.ticket small{display:block;margin-top:4px;font-size:15px;font-weight:500}
+#prize :focus-visible{outline:3px solid #fff}
+.fly{position:absolute;left:50%;top:110px;width:46px;z-index:-1;--a:calc(var(--n)*29deg - 192deg);transform:translate(-50%,-50%) rotate(var(--a)) translateX(min(310px,53vw)) rotate(40deg)}
+#prize[open] .fly{animation:fly .8s cubic-bezier(.1,.8,.3,1)}
+@keyframes fly{from{transform:translate(-50%,-50%) rotate(var(--a)) translateX(0) scale(.3) rotate(-200deg)}}
+.mycode{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;padding:10px 14px;border:2px dashed var(--gold);border-radius:12px;background:#f0a52e1f;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.mycode[hidden]{display:none}.mycode:hover{background:#f0a52e38}
+.mycode b{flex:none;font:400 21px/1 'Russo One',Rubik,sans-serif;color:var(--lite)}.mycode small{margin:0;font-size:14px;line-height:1.35;color:#e6e1ea}
+.rows+.mycode{width:min(440px,100%);margin:20px 0 0 auto}

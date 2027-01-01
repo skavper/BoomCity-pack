@@ -38,7 +38,8 @@ if (gl) {
   const starMat = [0xfff0dc, 0xff7a5a, 0xe5262b].map(c => new T.MeshBasicMaterial({ color: new T.Color(c).convertSRGBToLinear(), toneMapped: false, fog: false }));
   function star(p) { const g = new T.Group(); for (let i = 0; i < 15; i++) { const v = new T.Vector3(Math.random() - .5, Math.random() * .9 - .2, Math.random() - .5).normalize(), L = 2.5 + Math.random() * 3.6, m = new T.Mesh(cone, starMat[i % 3]); m.scale.set(.9 + Math.random(), L, .9 + Math.random()); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v); m.position.copy(v).multiplyScalar(L / 2); g.add(m); } g.position.copy(p); g.t = 0; S.add(g); stars.push(g); }
   const kick = (b, x, y, z) => { if (b.state != 0 && b.state != 3) return; b.state = 1; b.k = 1; b.t = 200 + Math.random() * 120; b.vx = x; b.vy = y; b.vz = z; b.a = (Math.random() - .5) * .2; b.b = (Math.random() - .5) * .2; };
-  let shake = 0, quiet = 0, won = false, back = 0;
+  let shake = 0, quiet = 0, won = false, back = 0, clicks = 0;
+  const prize = window.SHOP.code ? ' for 10% off' : '', start = prize ? 'Blow up the city for 10% off' : 'Click the city to blow it up'; text.textContent = start;
   function boom(p, r) {
     star(p); flash.position.copy(p); flash.intensity = 9; shake = 1; quiet = 0; dirty = true;
     for (const b of all) { if (b.state) continue; const x = b.px - p.x, y = b.py - p.y, z = b.pz - p.z, d = Math.hypot(x, y, z); if (d < r) { const f = .16 + (1 - d / r) * .3, n = d || 1; kick(b, x / n * f + (Math.random() - .5) * .12, Math.abs(y / n) * f * .6 + .12 + Math.random() * .2, z / n * f + .06 + (Math.random() - .5) * .12); } }
@@ -69,15 +70,17 @@ if (gl) {
     cash.forEach((p, i) => { if (p.t > 0) { p.t--; p.vy -= .013; p.x += p.vx; p.y += p.vy; p.z += p.vz; if (p.y < .9) { p.y = .9; p.vy *= -.5; p.vx *= .8; p.vz *= .8; } } dummy.position.set(p.x || 0, p.t > 0 ? p.y : -60, p.z || 0); dummy.rotation.set(0, (p.r || 0) + p.t * .12, 0); dummy.scale.setScalar(.85 * Math.min(1, Math.max(0, p.t) / 20)); dummy.updateMatrix(); money.children.forEach(m => m.setMatrixAt(i, dummy.matrix)); }); money.children.forEach(m => m.instanceMatrix.needsUpdate = true);
     for (let i = stars.length; i--;) { const g = stars[i], u = ++g.t / 18; g.scale.setScalar(u < .35 ? u / .35 : Math.max(.01, 1 - (u - .35) / .65)); g.rotation.y += .02; if (u >= 1) { S.remove(g); stars.splice(i, 1); } }
     flash.intensity *= .86; shake *= .88; quiet++;
-    if (quiet > (won ? 220 : 840) && all.some(b => b.state == 2)) { quiet = 0; won = false; for (const b of all) if (b.state == 2) { Object.assign(b, { state: 3, px: b.x, py: b.y, pz: b.z, rx: 0, ry: 0, rz: 0, k: 0, t: 30 + b.y * 9 + Math.random() * 20 }); } }
+    if (quiet > (won ? 220 : 840) && all.some(b => b.state == 2)) { quiet = 0; won = false; clicks = 0; for (const b of all) if (b.state == 2) { Object.assign(b, { state: 3, px: b.x, py: b.y, pz: b.z, rx: 0, ry: 0, rz: 0, k: 0, t: 30 + b.y * 9 + Math.random() * 20 }); } }
   }
-  let half = 30, ease = 0, aim = 0, shown = -1, W = 0;
-  function fit() { const w = box.clientWidth, h = box.clientHeight; W = w; gl.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); half = Math.tan(17 * Math.PI / 180) * 46 * cam.aspect; }
+  let aims = all, half = 30, ease = 0, aim = 0, shown = -1, W = 0;
+  function fit() { const w = box.clientWidth, h = box.clientHeight; W = w; gl.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 1.5)); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); half = Math.tan(17 * Math.PI / 180) * 46 * cam.aspect;
+    // only what stands on the screen counts, or nobody with a narrow window could get to 80%
+    const narrow = w < 700; cam.position.set(0, narrow ? 13 : 9, narrow ? 58 : 44); cam.lookAt(0, narrow ? 15 : 9.5, -4); cam.updateMatrixWorld(); aims = all.filter(b => Math.abs(dummy.position.set(b.x, b.y, b.z).project(cam).x) < .96); }
   const ro = new ResizeObserver(fit); ro.observe(box); fit();
   let seen = true; const io = new IntersectionObserver(e => seen = e[0].isIntersecting); io.observe(box);
   addEventListener('pointermove', e => aim = (e.clientX / innerWidth - .5) * 2, { passive: true });
   const ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), at = new T.Vector2();
-  cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, cam); WIN.boundingSphere = SOL.boundingSphere = null; const hit = ray.intersectObjects([WIN, SOL])[0], p = hit ? hit.point.clone() : ray.ray.intersectPlane(floor, new T.Vector3()); if (p && p.z > -60) boom(p, 4.6); });
+  cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(); at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, cam); WIN.boundingSphere = SOL.boundingSphere = null; const hit = ray.intersectObjects([WIN, SOL])[0], p = hit ? hit.point.clone() : ray.ray.intersectPlane(floor, new T.Vector3()); if (p && p.z > -60) { clicks++; boom(p, 4.6); } });
   let last = 0, late = 0, n = 0;
   (function frame(now) {
     requestAnimationFrame(frame); if (!seen || document.hidden) { last = now; return; }
@@ -86,7 +89,7 @@ if (gl) {
     // narrow screens step aside, so houses stay in view beside and below the logo
     const narrow = W < 700; ease += ((calm ? 0 : aim) - ease) * .04; cam.position.set(ease * 2.4 + (Math.random() - .5) * shake * .7, (narrow ? 13 : 9) + (Math.random() - .5) * shake * .7, narrow ? 58 : 44); cam.lookAt(ease * .6, narrow ? 15 : 9.5, -4);
     gl.render(S, cam);
-    if (n++ % 12 == 0) { const gone = all.filter(b => b.state == 1 || b.state == 2).length, p = Math.round(gone / all.length * 100); if (p != shown) { shown = p; if (p >= 80) won = true; bar.style.width = Math.min(100, p / .8) + '%'; text.textContent = won ? 'City destroyed! Building a new one' : p ? p + '% destroyed. Get to 80%' : 'Click the city to blow it up'; } }
+    if (n++ % 12 == 0) { const gone = aims.filter(b => b.state == 1 || b.state == 2).length, p = Math.round(gone / aims.length * 100); if (p != shown) { shown = p; if (p >= 80 && !won) { won = true; if (clicks > 2) setTimeout(() => document.dispatchEvent(new Event('wrecked')), 900); } bar.style.width = Math.min(100, p / .8) + '%'; text.textContent = won ? 'City destroyed! Building a new one' : p ? p + '% destroyed. Get to 80%' + prize : start; } }
   })(0);
 }
 }

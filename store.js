@@ -55,6 +55,22 @@ $('ip').onclick = () => { const ip = $('ip').dataset.ip; navigator.clipboard ? n
 $('nameForm')?.addEventListener('submit', e => { const i = $('username'); i.value = i.value.trim(); if (!/^\.?\w{3,16}$/.test(i.value)) { e.preventDefault(); $('nameErr').textContent = 'Use 3 to 16 letters, numbers or _'; i.focus(); } });
 show();
 
+// who blows up 80% of the city gets a code for 10% off. PayNow takes it once from each player, and it is typed in at the checkout.
+if (S.code) {
+  const box = $('prize'), key = 'boomcity-code', has = () => { try { return localStorage.getItem(key) == S.code; } catch { return false; } };
+  const mine = () => document.querySelectorAll('[data-code]').forEach(e => e.hidden = false);
+  const copy = () => navigator.clipboard ? navigator.clipboard.writeText(S.code).then(() => true, () => false) : Promise.resolve(false);
+  if (has()) mine();
+  document.addEventListener('wrecked', () => {
+    if (has()) { toast('City destroyed! Your code is ' + S.code); return; }
+    try { localStorage.setItem(key, S.code); } catch {}
+    mine(); if (!box.open) box.showModal();
+  });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const ok = await copy(), t = b.querySelector('small') || b; t.textContent = ok ? 'Copied!' : 'Write it down: ' + S.code; });
+  $('prizeGo').onclick = () => box.close();
+  box.onclick = e => { if (e.target == box) box.close(); };
+}
+
 // the hangar: the planes have the shapes of the ones in the game, in the colours of the logo
 (() => {
   const picks = [...document.querySelectorAll('[data-plane]')], infos = [...document.querySelectorAll('[data-info]')]; if (!picks.length) return;
