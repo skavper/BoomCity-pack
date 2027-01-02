@@ -4,6 +4,7 @@ import json,os,re,shutil,sys
 from PIL import Image,ImageDraw
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=f'{HERE}/../..'; sys.path[:0]=[f'{HERE}/../citymenu',f'{HERE}/../skills']
 from letters import PIXEL,TINY
+import numpy as np
 import make,pieces
 from make import DROP,mark,new,tiny
 A=f'{ROOT}/pack/assets/boomlobby'; FONT,TEX=f'{A}/font/shop',f'{A}/textures/font/shop'; REPO=sys.argv[1] if len(sys.argv)>1 else f'{ROOT}/../boomcity'
@@ -75,6 +76,13 @@ def sized(im,w,h): im.putpixel((252,255),(w%256,w//256,h,255)); return im
 def gear(name,place=0,shape=0,kind=0):
     """place: how late it comes. kind: the colour of its page. They stand where the other pictures have them, but the colour is in the pixel for the size."""
     im=Image.open(f'{HERE}/gear/{name}.png').convert('RGBA'); mark(im,'gear',place,kind,b=shape); return im
+def light(im):
+    """The same thing with only its bigger cells. The shader reads nothing else of it on a card or a tab (fine in sceneThing of menu.glsl), and the fine ones are most of the
+    picture. The game reads the whole picture again for every letter, so this makes the pack much quicker to load."""
+    a=np.array(im).reshape(-1,4); out=a.copy(); out[:65024]=0; head=255*256; at=[int(a[head+3+k,0])+256*int(a[head+3+k,1]) for k in range(3)]
+    used=np.flatnonzero(a[:65024].any(1)); end=int(used[-1])+1; out[:end-at[0]]=a[at[0]:end]
+    for k in range(3): n=at[k]-at[0]; out[head+3+k,:2]=(n&255,n>>8); out[head+k]=out[head+3+k]
+    return Image.fromarray(out.reshape(256,256,4),'RGBA')
 def sheet(name,letters,high):
     """All letters in one picture, 16 in a row."""
     keys=sorted(letters); w=max(len(r[0]) for r in letters.values()); rows=-(-len(keys)//16); im=Image.new('RGBA',(16*w,rows*CELL),(255,255,255,0))
@@ -106,7 +114,10 @@ def check():
 def main():
     for d in(FONT,TEX): shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
     pictures={}; todo=[]; cards={}                       # todo: name, picture, corner on the page, how high, line of text (what is on top is on a later line)
-    def add(name,im,x,y,u,line,of=None): pictures.setdefault(of or name,im); todo.append((name,of or name,x,y,u,line))
+    def add(name,im,x,y,u,line,of=None):
+        # Only the stage shows a thing in all its detail. What leaves the stage is the same letter as what comes, so it is not read twice.
+        if of and of.startswith('gear_') and not name.startswith(('big_','left_','jet_')): pictures.setdefault(of.replace('gear_','small_'),light(pictures[of])); of=of.replace('gear_','small_')
+        pictures.setdefault(of or name,im); todo.append((name,of or name,x,y,u,line))
     im=new(); w=tiny(im,'BoomCity'); add('page',sized(mark(im,'shop',unit=424,b=w),W,H),-12,-12,424,0)
     tabs=[]; x=8                                          # a tab is as wide as its word needs, so there is room for six
     for i,(n,g,at) in enumerate(TABS):
@@ -120,7 +131,7 @@ def main():
     for i,n in enumerate(HAMMERS): where[n]=(8+103*(i%2),47+65*(i//2),1,i,3)
     for n,(x,y,shape,place,kind) in where.items():
         w,h=CARDS[shape]; pictures[f'gear_{n}']=gear('rocket' if n=='missile' else n,place,shape,kind); cards[n]=[x,y,w,h,kind]
-        add(f'card_{n}',None,x-2,y-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}')
+        add(f'card_{n}',None,x-2,y-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,3,f'gear_{n}')
     # the garage
     im=new(); w=tiny(im,'Garage'); add('garage',sized(mark(im,'shop',unit=424,b=w),W,H),-12,-12,424,0)
     gtabs=[]; gcards={}; x=8; more=386-sum(round(at+3.7+tiny(new(),n)*4/3)+2 for n,_,at in GARAGE)      # so that the tabs fill the whole row
@@ -129,7 +140,7 @@ def main():
         shape,row,dx,dy=shelf(len(ids)); w,h=CARDS[shape]; assert len(ids)<=15,slot
         for k,n in enumerate(ids):
             cx,cy=8+dx*(k%row),47+dy*(k//row); pictures[f'gear_{n}']=gear(n if os.path.exists(f'{HERE}/gear/{n}.png') else 'crate',k,shape,i); gcards[n]=[cx,cy,w,h,i]
-            add(f'card_{n}',None,cx-2,cy-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,2,f'gear_{n}'); add(f'gicon_{n}',None,x+2,18,24,2,f'gear_{n}')
+            add(f'card_{n}',None,cx-2,cy-2,max(w,h)+4,2,f'gear_{n}'); add(f'big_{n}',None,213,46,180,3,f'gear_{n}'); add(f'left_{n}',None,213,46,180,3,f'gear_{n}'); add(f'gicon_{n}',None,x+2,18,24,2,f'gear_{n}')
         x+=wide+2
     assert x-2<=392,x
     for i in range(3): add(f'gauge_{i}',sized(mark(new(),'gauge',i,unit=180),178,12),213,113+13*i,180,2)
