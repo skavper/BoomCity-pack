@@ -39,7 +39,6 @@ if (gl) {
   function star(p) { const g = new T.Group(); for (let i = 0; i < 15; i++) { const v = new T.Vector3(Math.random() - .5, Math.random() * .9 - .2, Math.random() - .5).normalize(), L = 2.5 + Math.random() * 3.6, m = new T.Mesh(cone, starMat[i % 3]); m.scale.set(.9 + Math.random(), L, .9 + Math.random()); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v); m.position.copy(v).multiplyScalar(L / 2); g.add(m); } g.position.copy(p); g.t = 0; S.add(g); stars.push(g); }
   const kick = (b, x, y, z) => { if (b.state != 0 && b.state != 3) return; b.state = 1; b.k = 1; b.t = 200 + Math.random() * 120; b.vx = x; b.vy = y; b.vz = z; b.a = (Math.random() - .5) * .2; b.b = (Math.random() - .5) * .2; };
   let shake = 0, quiet = 0, won = false, back = 0, clicks = 0;
-  const prize = window.SHOP.code ? ' for 10% off' : '', start = prize ? 'Blow up the city for 10% off' : 'Click the city to blow it up'; text.textContent = start;
   function boom(p, r) {
     star(p); flash.position.copy(p); flash.intensity = 9; shake = 1; quiet = 0; dirty = true;
     for (const b of all) { if (b.state) continue; const x = b.px - p.x, y = b.py - p.y, z = b.pz - p.z, d = Math.hypot(x, y, z); if (d < r) { const f = .16 + (1 - d / r) * .3, n = d || 1; kick(b, x / n * f + (Math.random() - .5) * .12, Math.abs(y / n) * f * .6 + .12 + Math.random() * .2, z / n * f + .06 + (Math.random() - .5) * .12); } }
@@ -89,7 +88,7 @@ if (gl) {
     // narrow screens step aside, so houses stay in view beside and below the logo
     const narrow = W < 700; ease += ((calm ? 0 : aim) - ease) * .04; cam.position.set(ease * 2.4 + (Math.random() - .5) * shake * .7, (narrow ? 13 : 9) + (Math.random() - .5) * shake * .7, narrow ? 58 : 44); cam.lookAt(ease * .6, narrow ? 15 : 9.5, -4);
     gl.render(S, cam);
-    if (n++ % 12 == 0) { const gone = aims.filter(b => b.state == 1 || b.state == 2).length, p = Math.round(gone / aims.length * 100); if (p != shown) { shown = p; if (p >= 80 && !won) { won = true; if (clicks > 2) setTimeout(() => document.dispatchEvent(new Event('wrecked')), 900); } bar.style.width = Math.min(100, p / .8) + '%'; text.textContent = won ? 'City destroyed! Building a new one' : p ? p + '% destroyed. Get to 80%' + prize : start; } }
+    if (n++ % 12 == 0) { const gone = aims.filter(b => b.state == 1 || b.state == 2).length, p = Math.round(gone / aims.length * 100); if (p != shown) { shown = p; if (p >= 80 && !won) { won = true; if (clicks > 2) setTimeout(() => document.dispatchEvent(new Event('wrecked')), 900); } bar.style.width = Math.min(100, p / .8) + '%'; text.textContent = won ? 'City destroyed! Building a new one' : p ? p + '% destroyed' : 'Click the city to blow it up'; } }
   })(0);
 }
 }
